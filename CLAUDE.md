@@ -20,15 +20,21 @@ Newsletter : **Brevo** (remplace Jetpack). Domaine : transfert de WordPress.com 
 ## Pages ajoutées (09/11/2026) : `python outils/pages.py`
 - WordPress n'existe plus derrière joueretplanter.com (DNS chez Vercel) : **ne plus lancer `exporter_wordpress.py`**. `public/` est la source.
 - `outils/pages.py` (relançable) crée /jouer/, /planter/, /artistes/, /benevoles/, /carte/ depuis `outils/contenu/*.html`,
-  refait le menu partout, ajoute compteurs + prochain rendez vous (accueil) et documents (/about/), titres/descriptions SEO,
-  `sitemap.xml`, `robots.txt`. Chiffres, rendez vous, documents, villes, SEO : `outils/contenu/site.json`.
+  refait le menu partout, ajoute compteurs + photo du sachet de graines (accueil) et documents (/about/), titres/descriptions SEO,
+  `sitemap.xml`, `robots.txt`. Chiffres, photo de l'accueil, documents, villes, SEO : `outils/contenu/site.json`.
 - Carte des actions (page /carte/, accueil, dons) : `site.json > carte` (catégories colorées + lieux, une ville peut avoir
   plusieurs catégories). Légende : `nom` (`texte`) + badge `etat` (« fêtes » rose = « en préparation », sans lieu encore) ;
   toutes les catégories s'affichent, même sans lieu.
 - /nos-actions/ (13/11) : chiffres, description des actions et carte injectés après le bandeau par `pages.py`
-  (`site.json > actions`). /challenges/ : bloc « Tu veux te challenger ? » injecté par `pages.py` (bloc `defi`).
-- /about/ : bandeau WordPress d'origine + `outils/contenu/valeurs.html` + documents. Accueil, /challenges/, /faire-un-dons/
-  ont été retouchés directement dans `public/` (pas de copie ailleurs : faire attention).
+  (`site.json > actions`).
+- 06/12/2026 (demande de l'utilisateur) : plus aucun challenge sur le site. Page /challenges/, articles challenges, archives
+  WordPress (tag, category, author) et affiches de lapin supprimés, anciennes adresses redirigées vers l'accueil (`vercel.json`).
+  **Exception : les points bleus « Nos challenges » restent sur toutes les cartes.** Le bloc Planter « challenge associatif »
+  a été demandé ensuite, il reste. Script : `outils/retouches/2026-12-06-sans-challenges.py`.
+- Newsletters du blog : `public/2026/12/06/…` (sachets de graines, 21 événements d'arts). Celle des artistes contient la carte,
+  remise à jour par `pages.py` (`ARTICLES_AVEC_CARTE`).
+- /about/ : bandeau WordPress d'origine + `outils/contenu/valeurs.html` + documents. Accueil, /faq/, /faire-un-dons/ et les
+  articles ont été retouchés directement dans `public/` (pas de copie ailleurs : faire attention).
 - Piège vu le 09/11 : des `\b` / `\1` écrits via heredoc bash dans du Python sont devenus des caractères invisibles
   (\x08, \x01) et ont cassé une page. Écrire le Python avec l'outil Write, pas en heredoc.
 - /ma-commune/ (idée « Ma commune veut une fête », 10/11) : candidature par mailto (rien stocké), communes candidates
@@ -37,7 +43,8 @@ Newsletter : **Brevo** (remplace Jetpack). Domaine : transfert de WordPress.com 
 - Animation de la fleur (accueil + dons) : `outils/contenu/graine.html` + bloc « Page dons » de site.js ; musique Onde
   `outils/musique/jingle_graine.py` → `public/assets/audio/jingle-graine.mp3` (calée : impact 0,7 s, pop 3,3 s).
 - Styles et JS : modifier `outils/statique/assets/` puis copier dans `public/assets/`.
-- PDF publics dans `public/documents/` (fiche bénévole : numéro de téléphone effacé, à la demande de l'utilisateur).
+- PDF publics dans `public/documents/` (fiche bénévole : numéro de téléphone effacé, à la demande de l'utilisateur ;
+  à refaire à chaque nouvelle version, comme le 06/12/2026 avec PyMuPDF `add_redact_annot` + `apply_redactions`).
 - Brevo : formulaire branché (`outils/config.json`), expéditeur newsletter@joueretplanter.com (réponses vers le Proton),
   domaine authentifié, modèle « Modèle de newsletter Jouer et Planter » (source `outils/newsletter/modele-newsletter.html`).
 - Publier : `git push` sur `main` (dépôt public github.com/KorroAi/jouer-et-planter, branché à Vercel le 10/11/2026 :

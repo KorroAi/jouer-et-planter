@@ -115,9 +115,17 @@
 .jp2-valeur h2 { font-size: clamp(2rem, 4vw, 2.8rem) !important; margin: .1em 0 .3em; color: inherit; }
 .jp2-valeur p { font-size: 1.2rem; margin: 0; }
 .jp2-valeur__ico { font-size: 2.6rem; }
-.jp2-engagement { background: #fff; border-radius: 22px; padding: 24px; }
+.jp2-engagement { background: #fff; border-radius: 22px; padding: 24px; color: #1d2410; }
 .jp2-engagement .jp2-num { color: #fd9a08; }
 .jp2-engagement p { font-size: 1.12rem; margin: .4em 0 0; }
+/* Accueil : photo du sachet de graines sous « Grâce à vos dons » */
+.jp2-dons-photo { margin: 34px auto 0; max-width: 340px; }
+.jp2-dons-photo img { display: block; width: 100%; height: auto; border-radius: 22px; box-shadow: 0 12px 30px rgba(0,0,0,.3); }
+/* Newsletters : deux photos côte à côte */
+.jp2-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 1.6em 0; }
+.jp2-photos figure { margin: 0; }
+.jp2-photos img { display: block; width: 100%; height: auto; border-radius: 14px; }
+@media (max-width: 600px) { .jp2-photos { grid-template-columns: 1fr; } }
 .jp2-qui { display: grid; grid-template-columns: 1.1fr 1fr; gap: 30px; align-items: center; }
 @media (max-width: 781px) { .jp2-qui { grid-template-columns: 1fr; } }
 .jp2-duo { display: flex; align-items: center; justify-content: center; gap: 14px; }

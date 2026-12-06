@@ -14,13 +14,11 @@
       "texte": "événements artistiques créés"
     }
   ],
-  "evenement": {
-    "titre": "Challenge 2 : bains d'eau froide",
-    "date": "Samedi 2 janvier 2027 à minuit",
-    "lieu": "À la rivière de l'Ubaye",
-    "affiche": "/images/affiche-challenge-2-bain-ubaye.jpg",
-    "lien": "/challenges/",
-    "bouton": "Voir les challenges"
+  "photo_dons": {
+    "src": "/images/sachet-graines-jouer-et-planter.jpg",
+    "alt": "Un sachet de graines Jouer et Planter, fermé par l’étiquette de l’association",
+    "largeur": 1000,
+    "hauteur": 1328
   },
   "documents": [
     {
@@ -72,7 +70,7 @@
       "h1": "Nos artistes",
       "accroche": "Faire vivre l’art, semer la biodiversité.",
       "titre": "Nos artistes de rue et musiciens | Jouer et Planter",
-      "description": "Les artistes de Jouer et Planter jouent sur les marchés, dans les fêtes de village et chez les habitants, et sèment des graines partout où ils passent. Découvrez James et la charte des artistes."
+      "description": "Les artistes de Jouer et Planter jouent sur les marchés, dans les fêtes de village et chez les habitants, et sèment des graines partout où ils passent. Découvrez la charte des artistes."
     },
     {
       "slug": "benevoles",
@@ -80,7 +78,7 @@
       "h1": "Bénévoles",
       "accroche": "Ils donnent de leur temps pour l'association. Et si c'était toi ?",
       "titre": "Devenir bénévole : fêtes, plantations, musique | Jouer et Planter",
-      "description": "Rejoignez les bénévoles de Jouer et Planter : participer aux fêtes de village, planter, aider aux challenges, jouer de la musique. Fiche bénévole à télécharger."
+      "description": "Rejoignez les bénévoles de Jouer et Planter : participer aux fêtes de village, planter, jouer de la musique. Fiche bénévole à télécharger."
     },
     {
       "slug": "carte",
@@ -102,11 +100,7 @@
   "seo": {
     "/": {
       "titre": "Jouer et Planter | Association de fêtes de village et de plantations",
-      "description": "Jouer et Planter, association à but non lucratif : fêtes de village gratuites, arts de rue, dons de graines, forêts comestibles et challenges solidaires pour planter des arbres."
-    },
-    "/challenges/": {
-      "titre": "Challenges solidaires : vélo, bains d'eau froide, reforestation | Jouer et Planter",
-      "description": "Les challenges de Jouer et Planter : des défis physiques pour financer les plantations et les fêtes de village. Prochain rendez vous : bains d'eau froide dans l'Ubaye, le 2 janvier 2027 à minuit."
+      "description": "Jouer et Planter, association à but non lucratif : fêtes de village gratuites, arts de rue, dons de graines et forêts comestibles."
     },
     "/nos-actions/": {
       "titre": "Nos actions : fêtes de village et plantations | Jouer et Planter",
@@ -124,9 +118,13 @@
       "titre": "Questions fréquentes | Jouer et Planter",
       "description": "Toutes les réponses sur l'association Jouer et Planter : qui nous sommes, nos fêtes, nos plantations, les dons et comment nous rejoindre."
     },
-    "/2026/11/09/challenge-2-bains-deau-froide/": {
-      "titre": "Challenge 2 : bains d'eau froide dans l'Ubaye, le 2 janvier 2027 | Jouer et Planter",
-      "description": "Samedi 2 janvier 2027 à minuit, Jouer et Planter plonge dans la rivière de l'Ubaye à Barcelonnette, par moins 5 degrés et déguisé en lapin, pour financer plantations et fêtes de village."
+    "/2026/12/06/plus-de-120-sachets-de-graines/": {
+      "titre": "Plus de 120 sachets de graines donnés | Jouer et Planter",
+      "description": "Jouer et Planter a donné plus de 120 sachets de graines de plantes comestibles à différents citoyens, pour l'autonomie alimentaire de nos villages."
+    },
+    "/2026/12/06/21-evenements-d-arts/": {
+      "titre": "21 événements d'arts joués par nos artistes | Jouer et Planter",
+      "description": "Les artistes de Jouer et Planter sont allés jouer dans 21 événements d'arts, dans différentes villes à retrouver en points orange sur notre carte."
     }
   },
   "carte": {

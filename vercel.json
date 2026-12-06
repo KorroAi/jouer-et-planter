@@ -22,14 +22,49 @@
       "permanent": true
     },
     {
+      "source": "/challenges/",
+      "destination": "/",
+      "permanent": false
+    },
+    {
       "source": "/challenges-1er/",
-      "destination": "/2026/07/22/challenges-1er/",
-      "permanent": true
+      "destination": "/",
+      "permanent": false
     },
     {
       "source": "/1er-challenges/",
-      "destination": "/2026/10/08/1er-challenges/",
-      "permanent": true
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/2026/07/22/challenges-1er/",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/2026/10/08/1er-challenges/",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/2026/11/09/challenge-2-bains-deau-froide/",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/category/:chemin*",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/tag/:chemin*",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/author/:chemin*",
+      "destination": "/",
+      "permanent": false
     },
     {
       "source": "/wp-admin/:chemin*",

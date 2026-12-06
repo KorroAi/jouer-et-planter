@@ -5,9 +5,9 @@
 Sans risque à relancer : chaque ajout est entouré de marqueurs <!--jp2:...--> et remplacé à chaque passage.
 - crée les pages de outils/contenu/<slug>.html (en-tête et pied repris de /nos-actions/) ;
 - met à jour le menu (en-tête et pied) sur toutes les pages ;
-- ajoute les compteurs et le prochain rendez-vous sur l'accueil, les documents sur /about/ ;
+- ajoute les compteurs et la photo du sachet de graines sur l'accueil, les documents sur /about/ ;
 - réécrit titres et descriptions (référencement), génère sitemap.xml et robots.txt.
-Les chiffres des compteurs et le prochain rendez-vous se changent dans outils/contenu/site.json.
+Les chiffres des compteurs et la photo de l'accueil se changent dans outils/contenu/site.json.
 """
 import html
 import json
@@ -23,7 +23,6 @@ DONNEES = json.loads((CONTENU / "site.json").read_text(encoding="utf-8"))
 MENU = [
     ("/jouer/", "Jouer"),
     ("/planter/", "Planter"),
-    ("/challenges/", "Challenges"),
     ("/nos-actions/", "Nos actions"),
     ("/artistes/", "Artistes"),
     ("/benevoles/", "Bénévoles"),
@@ -31,6 +30,8 @@ MENU = [
     ("/about/", "Nos valeurs"),
     ("/faq/", "FAQ"),
 ]
+# Articles qui contiennent <!--jp2:carte--><!--/jp2:carte--> : la carte des actions y est remise à jour.
+ARTICLES_AVEC_CARTE = ("/2026/12/06/21-evenements-d-arts/",)
 
 
 def lire(p: Path) -> str:
@@ -189,7 +190,7 @@ def nouvelles_pages() -> None:
 def accueil(t: str) -> str:
     t = retirer_bloc(t, "accueil")
     c = DONNEES["compteurs"]
-    e = DONNEES["evenement"]
+    photo = DONNEES["photo_dons"]
     chiffres = "".join(
         f'<div class="jp2-compteur"><span class="jp2-compteur__nombre">{x.get("prefixe", "")}<b data-cible="{x["nombre"]}">{x["nombre"]}</b></span>'
         f'<span class="jp2-compteur__texte">{x["texte"]}</span></div>'
@@ -198,12 +199,8 @@ def accueil(t: str) -> str:
     section = (
         '<section class="jp2-section jp2-section--bleu alignfull jp2-dons"><div class="jp2-contenu">'
         f'<h2 class="jp2-grand">Grâce à vos dons</h2><div class="jp2-compteurs">{chiffres}</div>'
-        '<div class="jp2-rdv">'
-        + (f'<a class="jp2-rdv__affiche" href="{e["affiche"]}" target="_blank" rel="noopener"><img src="{e["affiche"]}" alt="Affiche : {html.escape(e["titre"], quote=True)}, {e["date"]}" loading="lazy" width="900" height="1350"></a>' if e.get("affiche") else "")
-        + f'<div class="jp2-rdv__texte"><span class="jp2-rdv__label">Prochain rendez vous</span>'
-        f'<span class="jp2-rdv__titre">{e["titre"]}</span><span class="jp2-rdv__date">{e["date"]}</span>'
-        + (f'<span class="jp2-rdv__lieu">{e["lieu"]}</span>' if e.get("lieu") else "")
-        + f'<a class="wp-block-button__link wp-element-button jp2-btn jp2-btn--orange" href="{e["lien"]}">{e["bouton"]}</a></div></div>'
+        f'<figure class="jp2-dons-photo"><img src="{photo["src"]}" alt="{html.escape(photo["alt"], quote=True)}" '
+        f'width="{photo["largeur"]}" height="{photo["hauteur"]}" loading="lazy"></figure>'
         "</div></section>"
     )
     # juste après le premier bandeau photo de l'accueil
@@ -256,20 +253,6 @@ def nos_actions(t: str) -> str:
     return apres_bandeau(t, "actions", section)
 
 
-def challenges(t: str) -> str:
-    """Page /challenges/ : appel à venir relever un défi, juste après le bandeau."""
-    section = (
-        '<section class="jp2-section jp2-section--vert alignfull jp2-dons"><div class="jp2-contenu">'
-        '<h2 class="jp2-titre">Tu veux te challenger ? Rejoins nous dans un challenge physique !</h2>'
-        '<p class="jp2-intro" style="margin-left:auto;margin-right:auto">Pas besoin d’être bénévole pour relever le défi : '
-        'envoie nous un email et rejoins le défi !!</p>'
-        '<a class="wp-block-button__link wp-element-button jp2-btn jp2-btn--orange" '
-        'href="mailto:joueretplanter@proton.me?subject=Je%20veux%20relever%20un%20challenge">Envoie nous un email</a>'
-        "</div></section>"
-    )
-    return apres_bandeau(t, "defi", section)
-
-
 def valeurs(t: str) -> str:
     t = retirer_bloc(t, "documents")
     docs = "".join(
@@ -317,9 +300,10 @@ def main() -> None:
             t = valeurs(valeurs_page(t))
         if chemin == "/nos-actions/":
             t = nos_actions(t)
-        if chemin == "/challenges/":
-            t = challenges(t)
-        if chemin in ("/", "/faire-un-dons/", "/carte/", "/nos-actions/"):
+        if chemin in ARTICLES_AVEC_CARTE:
+            # newsletter des artistes : la carte (points orange) au milieu de l'article
+            t = re.sub(r"<!--jp2:carte-->.*?<!--/jp2:carte-->", lambda m: bloc("carte", carte_bloc(titre=False)), t, count=1, flags=re.S)
+        if chemin in ("/", "/faire-un-dons/", "/carte/", "/nos-actions/") + ARTICLES_AVEC_CARTE:
             t = avec_leaflet(t)
         info = DONNEES["seo"].get(chemin) or next((p for p in DONNEES["pages"] if f"/{p['slug']}/" == chemin), None)
         if info:
