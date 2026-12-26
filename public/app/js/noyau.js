@@ -63,6 +63,7 @@ export function enrichir(t) {
 
 /* ---------- Icônes ---------- */
 const TRACES = {
+  profil: '<circle cx="12" cy="8.2" r="4.2"/><path d="M4 20.500c0-4.500 3.600-6.800 8-6.800s8 2.300 8 6.800"/>',
   maison: '<path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-5.5h-5V21H5a1 1 0 0 1-1-1z"/>',
   agenda: '<rect x="4" y="5.5" width="16" height="15" rx="3"/><path d="M4 10.5h16M8.5 3v4M15.5 3v4"/>',
   coeur: '<path d="M12 20S4 15.2 4 9.5A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 8 2.2C20 15.2 12 20 12 20z"/>',

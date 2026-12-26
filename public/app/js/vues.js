@@ -3,6 +3,7 @@ import { $, aujourdhui, brut, dansCombien, dateSimple, enDate, enrichir, fleur, 
 import { actu, charger, donnees, evenement, lieux } from './donnees.js';
 import { estNouveau, marquerVu, mesEvenements, moi, reponse, vuChangement } from './moi.js';
 import { combien, direct } from './lien.js';
+import { carteIllustree, dessin, moment, scene } from './decor.js';
 import { AGENDA_ICS, EMAIL, HELLOASSO, SITE, WHATSAPP } from './config.js';
 
 export const TYPES = {
@@ -33,8 +34,8 @@ const boutonVenir = (e) => (reponse(e.id)
   ? html`<button type="button" class="btn btn--venu" data-action="venir" data-id="${e.id}">${icone('coche')} J’y vais${reponse(e.id).personnes > 1 && `, à ${reponse(e.id).personnes}`}</button>`
   : html`<button type="button" class="btn btn--vert" data-action="venir" data-id="${e.id}">J’y vais</button>`);
 
-const carteActu = (a) => html`<a class="actu" href="#/actu/${a.id}">
-  ${a.photo ? html`<img src="${a.photo}" alt="" loading="lazy" decoding="async">` : html`<span class="actu__fleur">${fleur(['#fd9a08', '#2b2f9e'])}</span>`}
+const carteActu = (a, grande = false) => html`<a class="actu ${grande === true && 'actu--grande'}" href="#/actu/${a.id}">
+  ${grande === true && !a.photo ? html`<span class="actu__scene">${decor('jour', '', '372 262 330 170')}</span>` : a.photo ? html`<img src="${a.photo}" alt="" loading="lazy" decoding="async">` : html`<span class="actu__fleur">${fleur(['#fd9a08', '#2b2f9e'])}</span>`}
   <span class="actu__texte"><strong>${a.titre}</strong><span>${a.resume}</span><small>${dateSimple(a.date)}${estNouveau('actus', a.id) && html` <i class="etat etat--neuf">Nouveau</i>`}</small></span></a>`;
 
 export const jauge = (c) => {
@@ -55,26 +56,33 @@ const tri = (d) => ({ avenir: d.evenements.filter((e) => !passe(e)), passes: d.e
 const besoin = (b) => html`<li class="besoin"><div><p class="besoin__type">${BESOINS[b.type]}${b.commune && `, ${b.commune}`}</p><h3>${b.titre}</h3>${b.texte && html`<p>${b.texte}</p>`}</div><button type="button" class="btn btn--petit btn--vert" data-action="repondre-besoin" data-id="${b.id}">Je peux aider</button></li>`;
 const sansDate = (titre) => html`<div class="attente-date">${fleur(['#ff1fa8'], { tige: 40 })}<div><h2>${titre}</h2><p>La prochaine fête se prépare : banquet gratuit, spectacle vivant et graines données.</p></div><button type="button" class="btn btn--vert" data-action="prevenir">${icone('cloche')} Me prévenir de la date</button></div>`;
 
+/** La fête dessinée, avec une fleur par lieu de la carte. */
+const decor = (quand, classe, cadre) => { const d = donnees(); return scene(lieux().map((l) => [...new Set(l.cat)].map((k) => d.categories[k]?.couleur).filter(Boolean)), quand, classe, cadre); };
+const onglets = (ici) => html`<nav class="onglets" aria-label="Agenda"><a href="#/agenda" ${ici === 'agenda' && brut('aria-current="page"')}>Toutes les dates</a><a href="#/moi" ${ici === 'moi' && brut('aria-current="page"')}>Mes événements</a></nav>`;
+let premiere = true;
+
 /* ---------- Accueil ---------- */
 function accueil() {
   const d = donnees(), { avenir } = tri(d), e = avenir.find((x) => x.statut !== 'annule'), c = collecteEnCours(d), ouverts = d.besoins.filter((b) => !b.trouve);
+  const quand = moment(), entree = premiere ? 'scene--entree' : ''; premiere = false;
   const annonce = d.annonce && html`${icone('cloche')}<span>${d.annonce.texte}</span>`;
   return {
     titre: 'Accueil', classe: 'accueil', corps: html`
-<header class="entete"><div class="entete__dedans"><span class="entete__logo"><img src="/app/img/logo.png" width="355" height="238" alt="Jouer et Planter"></span><h1>Jouer pour s’unir, planter pour demain.</h1><button type="button" class="rond" data-action="prevenir" aria-label="Être prévenu des nouveautés">${icone('cloche')}</button></div></header>
+<header class="entete entete--${quand}">${decor(quand, entree)}<div class="entete__dedans"><div class="entete__ligne"><span class="entete__logo"><img src="/app/img/logo.png" width="355" height="238" alt="Jouer et Planter"></span><button type="button" class="rond" data-action="prevenir" aria-label="Être prévenu des nouveautés">${icone('cloche')}</button><a class="rond" href="#/moi" aria-label="Mes événements et mes réglages">${icone('profil')}</a></div><h1>Jouer pour s’unir, planter pour demain.</h1></div></header>
 <div class="page accueil__page">
   <section class="accueil__prochain">${e && html`<h2>Prochain rendez vous</h2>`}${e ? vedette(e) : sansDate('Pas encore de date annoncée')}
     ${avenir.length > 1 && html`<a class="suite" href="#/agenda">Voir les ${avenir.length} dates ${icone('fleche')}</a>`}</section>
   ${annonce && (d.annonce.lien ? html`<a class="annonce" href="${d.annonce.lien}">${annonce}${icone('fleche')}</a>` : html`<p class="annonce">${annonce}</p>`)}
   <section><h2 class="cache">Agir</h2><ul class="tuiles">
-    <li><a class="tuile tuile--orange" href="#/don">${icone('coeur')}<b>Faire un don</b><span>En une minute</span></a></li>
-    <li><a class="tuile tuile--vert" href="#/aider/benevole">${icone('gens')}<b>Être bénévole</b><span>Même une heure</span></a></li>
-    <li><a class="tuile tuile--bleu" href="#/aider/commune">${icone('maison')}<b>Une fête chez moi</b><span>Propose ton village</span></a></li>
-    <li><button type="button" class="tuile" data-action="partager-appli">${icone('partage')}<b>En parler</b><span>Partage l’appli</span></button></li></ul></section>
+    <li><a class="tuile tuile--orange" href="#/don">${dessin('don')}<b>Faire un don</b><span>En une minute</span></a></li>
+    <li><a class="tuile tuile--vert" href="#/aider/benevole">${dessin('benevole')}<b>Être bénévole</b><span>Même une heure</span></a></li>
+    <li><a class="tuile tuile--bleu" href="#/aider/commune">${dessin('village')}<b>Une fête chez moi</b><span>Propose ton village</span></a></li>
+    <li><button type="button" class="tuile" data-action="partager-appli">${dessin('parler')}<b>En parler</b><span>Partage l’appli</span></button></li></ul></section>
   ${c && html`<section class="carton carton--orange"><h2>${c.titre}</h2>${jauge(c)}<a class="btn btn--foret" href="#/don">Participer</a></section>`}
   ${ouverts.length > 0 && html`<section><h2>On cherche</h2><ul class="besoins">${ouverts.slice(0, 2).map(besoin)}</ul>${ouverts.length > 2 && html`<a class="suite" href="#/aider">Voir les ${ouverts.length} besoins ${icone('fleche')}</a>`}</section>`}
-  ${d.actus.length > 0 && html`<section><h2>Les nouvelles</h2><div class="actus">${d.actus.slice(0, 2).map(carteActu)}</div>${d.actus.length > 2 && html`<a class="suite" href="#/actus">Toutes les nouvelles ${icone('fleche')}</a>`}</section>`}
-  <section class="carton carton--bleu"><h2>Grâce aux dons</h2><dl class="chiffres">${d.chiffres.map((x) => html`<div><dt>${x.texte}</dt><dd>${x.prefixe && html`<small>${x.prefixe}</small> `}${nombre(x.nombre)}</dd></div>`)}</dl><a class="btn btn--clair" href="#/carte">${icone('carte')} Voir la carte</a></section>
+  ${d.actus.length > 0 && html`<section><h2>Les nouvelles</h2><div class="actus actus--une">${d.actus.slice(0, 3).map((a, i) => carteActu(a, i === 0))}</div>${d.actus.length > 3 && html`<a class="suite" href="#/actus">Toutes les nouvelles ${icone('fleche')}</a>`}</section>`}
+  <section><h2>Où nous sommes passés</h2><a class="apercu" href="#/carte">${carteIllustree(lieux(), d.categories, ...(innerWidth > 700 ? [760, 420] : []))}<span><b>${pluriel(lieux().length, 'lieu', 'lieux')} sur la carte</b>${icone('fleche')}</span></a></section>
+  <section class="carton carton--bleu"><h2>Grâce aux dons</h2><dl class="chiffres">${d.chiffres.map((x) => html`<div><dt>${x.texte}</dt><dd>${x.prefixe && html`<small>${x.prefixe}</small> `}${nombre(x.nombre)}</dd></div>`)}</dl><a class="btn btn--orange" href="#/don">${icone('coeur')} Soutenir la suite</a></section>
   <a class="suite" href="#/asso">Connaître l’association ${icone('fleche')}</a>
 </div>` };
 }
@@ -85,8 +93,8 @@ function agenda() {
   let mois = '', groupes = [];
   for (const e of avenir) { const m = moisAnnee(e.debut); if (m !== mois) { groupes.push([m, []]); mois = m; } groupes.at(-1)[1].push(e); }
   return {
-    titre: 'Agenda', corps: html`<div class="page etroit">
-  ${avenir.length ? html`${groupes.map(([m, l]) => html`<section><h2 class="mois">${m}</h2>${agendaListe(l)}</section>`)}<button type="button" class="btn btn--clair" data-action="prevenir">${icone('cloche')} Me prévenir des prochaines dates</button>` : sansDate('Pas encore de date annoncée')}
+    titre: 'Agenda', corps: html`<div class="page etroit">${onglets('agenda')}
+  ${avenir.length ? html`${groupes.map(([m, l]) => html`<section><h2 class="mois">${m}</h2>${agendaListe(l)}</section>`)}<button type="button" class="btn btn--clair" data-action="prevenir">${icone('cloche')} Me prévenir des prochaines dates</button>` : html`${sansDate('Pas encore de date annoncée')}<section><h2>Être prévenu</h2>${canaux()}</section>`}
   <a class="annonce annonce--verte" href="#/aider/commune">${icone('maison')}<span>Tu veux une fête dans ton village ?</span>${icone('fleche')}</a>
   ${passes.length > 0 && html`<details class="plus"><summary>Déjà passés (${passes.length})${icone('plus')}</summary>${agendaListe(passes)}</details>`}</div>` };
 }
@@ -121,7 +129,7 @@ function ficheEvenement(id) {
 
 /* ---------- Nouvelles ---------- */
 const actus = () => ({
-  titre: 'Les nouvelles', retour: '#/', corps: html`<div class="page etroit">${donnees().actus.length ? html`<div class="actus">${donnees().actus.map(carteActu)}</div>` : vide('Pas encore de nouvelles', 'Elles arriveront ici.')}
+  titre: 'Les nouvelles', retour: '#/', corps: html`<div class="page etroit">${donnees().actus.length ? html`<div class="actus">${donnees().actus.map((a, i) => carteActu(a, i === 0))}</div>` : vide('Pas encore de nouvelles', 'Elles arriveront ici.')}
   <button type="button" class="btn btn--clair" data-action="prevenir">${icone('cloche')} Recevoir les nouvelles</button></div>`,
 });
 function ficheActu(id) {
@@ -140,7 +148,7 @@ function ficheActu(id) {
 function don() {
   const c = collecteEnCours(donnees());
   return {
-    titre: 'Faire un don', sansTitre: true, classe: 'vue-don', corps: html`<div class="page etroit">
+    titre: 'Faire un don', sansTitre: true, classe: 'vue-don', corps: html`<div class="bande">${decor('jour')}</div><div class="page etroit">
   <section class="carton carton--orange carton--don"><h1>${c ? c.titre : 'Votre don devient une fête et des graines'}</h1>${c?.texte && html`<p>${c.texte}</p>`}${c && jauge(c)}${c?.fin && html`<p>Jusqu’au ${dateSimple(c.fin)}.</p>`}
   <a class="btn btn--foret btn--gros" href="${HELLOASSO}" ${externe}>${icone('coeur')} Donner maintenant</a><p class="petit">Vous choisissez le montant, une fois ou chaque mois. Paiement sécurisé sur HelloAsso, qui reverse tout à l’association.</p></section>
   <section><h2>À quoi sert votre don</h2><ul class="usages"><li>${fleur(['#4e9b24'])}<span>Des <b>plants d’arbres</b></span></li><li>${fleur(['#fd9a08'])}<span>Du <b>matériel pédagogique</b> pour les enfants</span></li><li>${fleur(['#ff1fa8'])}<span>Des <b>repas solidaires</b> dans nos campagnes</span></li></ul></section>
@@ -154,7 +162,7 @@ function don() {
 function carte() {
   const d = { ...donnees(), lieux: lieux() };
   return {
-    titre: 'La carte de nos actions', classe: 'vue-carte', retour: '#/',
+    titre: 'Où nous sommes passés', classe: 'vue-carte',
     corps: html`<div class="page"><div class="filtres" role="group" aria-label="Filtrer la carte">
   ${Object.entries(d.categories).map(([k, c]) => { const n = d.lieux.filter((l) => l.cat.includes(k)).length; return html`<button type="button" data-filtre="${k}" aria-pressed="true" ${!n && brut('disabled')}>${fleur([c.couleur])}<span>${c.nom}<small>${n ? pluriel(n, 'lieu', 'lieux') : c.etat || 'bientôt'}</small></span></button>`; })}</div>
   <div class="plan" id="plan" role="region" aria-label="Carte des actions"></div>
@@ -187,7 +195,7 @@ const AIDES = {
 function aider(sujet) {
   if (Object.hasOwn(AIDES, sujet || '')) { const v = AIDES[sujet](); return { titre: v.titre, retour: '#/aider', corps: html`<div class="page etroit">${v.corps}</div>` }; }
   const ouverts = donnees().besoins.filter((b) => !b.trouve);
-  return { titre: 'Aider', corps: html`<div class="page etroit">
+  return { titre: 'Aider', corps: html`<div class="page etroit"><div class="vignette">${decor('jour', '', '560 268 330 150')}</div>
   ${ouverts.length > 0 && html`<section><h2>On cherche en ce moment</h2><ul class="besoins">${ouverts.map(besoin)}</ul></section>`}
   <section>${ouverts.length > 0 && html`<h2>Autres façons d’aider</h2>`}<ul class="liens">
     <li><a href="#/aider/benevole">${icone('gens')}<span><b>Devenir bénévole</b>Une heure, une journée ou toute l’année</span></a></li>
@@ -208,7 +216,7 @@ export const canaux = () => html`<ul class="liens" data-canaux>
 function monCoin() {
   const l = mesEvenements(donnees()), avenir = l.filter((e) => !passe(e)), passes = l.filter(passe).reverse();
   return {
-    titre: 'Mes événements', corps: html`<div class="page etroit">
+    titre: 'Mes événements', corps: html`<div class="page etroit">${onglets('moi')}
   ${avenir.length ? agendaListe(avenir) : html`<div class="attente-date"><div><h2>Rien de prévu</h2><p>Touche « J’y vais » sur un événement et il s’affiche ici.</p></div><a class="btn btn--vert" href="#/agenda">Voir l’agenda</a></div>`}
   ${passes.length > 0 && html`<details class="plus"><summary>J’y étais (${passes.length})${icone('plus')}</summary>${agendaListe(passes)}</details>`}
   <section><h2>Être prévenu</h2>${canaux()}</section>

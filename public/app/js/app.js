@@ -7,19 +7,19 @@ import { lireLien, surLien } from './lien.js';
 import { ACTIONS, ENVOIS, montrerAlertes, montrerInstallation } from './actions.js';
 
 const zone = $('#contenu');
-const MENU = [['', 'Accueil', 'maison'], ['agenda', 'Agenda', 'agenda'], ['don', 'Donner', 'coeur'], ['aider', 'Aider', 'gens'], ['moi', 'Mes dates', 'etoile']];
+const MENU = [['', 'Accueil', 'maison'], ['agenda', 'Agenda', 'agenda'], ['don', 'Donner', 'coeur'], ['carte', 'Carte', 'carte'], ['aider', 'Aider', 'gens']];
 const MENU_LARGE = [['', 'Accueil'], ['agenda', 'Agenda'], ['aider', 'Aider'], ['actus', 'Nouvelles'], ['carte', 'Carte'], ['asso', 'L’association'], ['moi', 'Mes événements']];
-const PARENT = { evenement: 'agenda', actu: 'actus', equipe: 'moi' };
+const PARENT = { evenement: 'agenda', actu: 'actus', equipe: 'moi', asso: '' };
 const positions = new Map();
 let fin = null, cle = null, retour = false;
 
 const lireAdresse = () => location.hash.replace(/^#\/?/, '').split('/').map((x) => { try { return decodeURIComponent(x); } catch { return ''; } });
 
 function menus(nom) {
-  const actif = PARENT[nom] || nom, neufs = nouveautes('evenements', donnees()), actusNeuves = nouveautes('actus', donnees());
+  const actif = PARENT[nom] ?? nom, enBas = actif === 'moi' ? 'agenda' : actif === 'actus' ? '' : actif, neufs = nouveautes('evenements', donnees()), actusNeuves = nouveautes('actus', donnees());
   const point = (n, quoi) => n > 0 && html`<i class="point" aria-label="${n} ${quoi}"></i>`;
-  $('#bas').innerHTML = html`${MENU.map(([id, t, i]) => html`<a href="#/${id}" class="bas__${id || 'accueil'}" ${(id === actif || (id === '' && ['actus', 'carte', 'asso'].includes(actif))) && html`aria-current="page"`}><span>${icone(i)}${id === 'agenda' && point(neufs, 'nouveaux')}${id === '' && point(actusNeuves, 'nouvelles')}</span>${t}</a>`)}`;
-  $('#haut').innerHTML = html`<a href="#/" class="haut__logo"><img src="/app/img/logo.png" width="355" height="238" alt="Jouer et Planter, accueil"></a><nav aria-label="Menu">${MENU_LARGE.map(([id, t]) => html`<a href="#/${id}" ${id === actif && html`aria-current="page"`}>${t}${id === 'agenda' && point(neufs, 'nouveaux')}${id === 'actus' && point(actusNeuves, 'nouvelles')}</a>`)}</nav><a class="btn btn--orange" href="#/don" ${actif === 'don' && html`aria-current="page"`}>${icone('coeur')} Faire un don</a>`;
+  $('#bas').innerHTML = html`${MENU.map(([id, t, i]) => html`<a href="#/${id}" class="bas__${id || 'accueil'}" ${id === enBas && html`aria-current="page"`}><span>${icone(i)}${id === 'agenda' && point(neufs, 'nouveaux')}${id === '' && point(actusNeuves, 'nouvelles')}</span>${t}</a>`)}`;
+  $('#haut').innerHTML = html`<a href="#/" class="haut__logo"><img src="/app/img/logo.png" width="355" height="238" alt="Jouer et Planter, accueil"></a><nav aria-label="Menu">${MENU_LARGE.map(([id, t]) => html`<a href="#/${id}" ${id === (nom === 'asso' ? 'asso' : actif) && html`aria-current="page"`}>${t}${id === 'agenda' && point(neufs, 'nouveaux')}${id === 'actus' && point(actusNeuves, 'nouvelles')}</a>`)}</nav><a class="btn btn--orange" href="#/don" ${actif === 'don' && html`aria-current="page"`}>${icone('coeur')} Faire un don</a>`;
 }
 
 async function afficher({ garder = false } = {}) {

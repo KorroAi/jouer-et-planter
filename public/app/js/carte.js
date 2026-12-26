@@ -1,4 +1,5 @@
-// La carte (Leaflet, fonds OpenStreetMap). Les points sont des fleurs aux couleurs des catégories.
+// La carte (Leaflet) : la France dessinée, puis OpenStreetMap quand on s'approche. Les points sont des fleurs aux couleurs des catégories.
+import { placerNoms, poserFrance } from './decor.js';
 import { $, $$, chargerScript, fleur, html, message, simplifier } from './noyau.js';
 
 export async function chargerLeaflet() {
@@ -6,14 +7,16 @@ export async function chargerLeaflet() {
   if (!window.L) await chargerScript('/app/vendor/leaflet.js');
   return window.L;
 }
+const poserFranceQuandPret = (L, c) => c.whenReady(() => poserFrance(L, c));
 export function fondDeCarte(L, zone, options = {}) {
-  const c = L.map(zone, { scrollWheelZoom: false, zoomControl: false, ...options });
+  const c = L.map(zone, { scrollWheelZoom: false, zoomControl: false, minZoom: 5, ...options });
   L.control.zoom({ zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(c);
   c.attributionControl.setPrefix(false);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(c);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { minZoom: 10, maxZoom: 18, attribution: 'IGN, INSEE, &copy; contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(c);
+  poserFranceQuandPret(L, c);
   return c;
 }
-export const pointFleur = (L, couleurs, taille = 34) => L.divIcon({ className: 'point-fleur', html: String(fleur(couleurs)), iconSize: [taille, taille], iconAnchor: [taille / 2, taille / 2], popupAnchor: [0, -taille / 2 + 4] });
+export const pointFleur = (L, couleurs, taille = 34, nom = '') => L.divIcon({ className: 'point-fleur', html: String(html`${fleur(couleurs)}${nom && html`<span class="nom">${nom}</span>`}`), iconSize: [taille, taille], iconAnchor: [taille / 2, taille / 2], popupAnchor: [0, -taille / 2 + 4] });
 
 const distance = (a, b) => {
   const r = Math.PI / 180, x = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2;
@@ -39,11 +42,18 @@ export function ouvrirCarte(el, d) {
     if (!carte) return;
     marqueurs.forEach((m) => m.remove()); marqueurs = new Map();
     for (const x of l) {
-      const m = L.marker([x.lat, x.lng], { icon: pointFleur(L, x.vues.map((c) => d.categories[c].couleur)), title: x.nom, alt: x.nom }).addTo(carte);
+      const m = L.marker([x.lat, x.lng], { icon: pointFleur(L, x.vues.map((c) => d.categories[c].couleur), 30, x.nom.replace(/'/g, '’')), title: x.nom, alt: x.nom }).addTo(carte);
       m.bindPopup(String(html`<b>${x.nom}</b>${x.vues.map((c) => html`<br><i style="background:${d.categories[c].couleur}"></i>${d.categories[c].nom} (${d.categories[c].texte})`)}`));
+      m._pointNom = () => { const p = carte.latLngToContainerPoint(m.getLatLng()); return { x: p.x, y: p.y }; };
       marqueurs.set(x.id, m);
     }
-    if (l.length && !cadre) { carte.fitBounds(l.map((x) => [x.lat, x.lng]), { padding: [34, 34], maxZoom: 11 }); cadre = true; }
+    if (l.length && !cadre) { carte.fitBounds(l.map((x) => [x.lat, x.lng]), { padding: [38, 38], maxZoom: 11, animate: false }); cadre = true; carte.options.zoomSnap = 1; }
+    nommer();
+  }
+  /** Les noms des villages, quand il y a la place. */
+  function nommer() {
+    const l = [...marqueurs.values()], w = zone.clientWidth, cotes = placerNoms(l.map((m) => ({ ...m._pointNom(), nom: m.options.title, w })), { taille: 14, rayon: 14 });
+    l.forEach((m, i) => { const n = m.getElement()?.querySelector('.nom'); if (n) n.className = `nom ${cotes[i] ? `nom--${cotes[i]}` : ''}`; });
   }
 
   champ.addEventListener('input', dessiner);
@@ -78,6 +88,6 @@ export function ouvrirCarte(el, d) {
   });
 
   dessiner();
-  chargerLeaflet().then((l) => { if (fini) return; L = l; carte = fondDeCarte(L, zone); dessiner(); }).catch(() => { zone.innerHTML = html`<p class="plan__panne">La carte a besoin d’une connexion. La liste des villages reste disponible.</p>`; });
+  chargerLeaflet().then((l) => { if (fini) return; L = l; carte = fondDeCarte(L, zone, { zoomSnap: 0.25 }); dessiner(); carte.on('moveend', nommer); }).catch(() => { zone.innerHTML = html`<p class="plan__panne">La carte a besoin d’une connexion. La liste des villages reste disponible.</p>`; });
   return () => { fini = true; carte?.remove(); };
 }
