@@ -33,4 +33,8 @@ for f in (RACINE / "public").rglob("*.html"):
     if t2 != t:
         f.write_text(t2, encoding="utf-8")
         n += 1
+config_appli = RACINE / "public" / "app" / "js" / "config.js"
+t = config_appli.read_text(encoding="utf-8")
+config_appli.write_text(re.sub(r"export const BREVO = '[^']*'", f"export const BREVO = '{action}'", t), encoding="utf-8", newline="\n")
+print("Appli mise à jour aussi : lance maintenant python outils/appli.py")
 print(f"Formulaire Brevo branché sur {n} pages.")

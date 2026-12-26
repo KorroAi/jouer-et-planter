@@ -1,0 +1,322 @@
+{
+ "version": 1,
+ "maj": "2026-12-06T14:10:00.000Z",
+ "annonce": null,
+ "chiffres": [
+  {
+   "id": "graines",
+   "prefixe": "plus de",
+   "nombre": 120,
+   "texte": "sachets de graines donnés"
+  },
+  {
+   "id": "agriculteurs",
+   "prefixe": "",
+   "nombre": 1,
+   "texte": "agriculteur aidé dans son autonomie alimentaire"
+  },
+  {
+   "id": "evenements",
+   "prefixe": "",
+   "nombre": 21,
+   "texte": "événements artistiques créés"
+  }
+ ],
+ "campagne": null,
+ "carteMaj": "2026-11-13",
+ "categories": {
+  "artistes": {
+   "couleur": "#fd9a08",
+   "nom": "Nos artistes",
+   "texte": "jouant et donnant des graines"
+  },
+  "challenges": {
+   "couleur": "#4fc3f7",
+   "nom": "Nos challenges",
+   "texte": "pour dépasser nos limites ensemble"
+  },
+  "agriculture": {
+   "couleur": "#1c5a12",
+   "nom": "Agriculteurs aidés",
+   "texte": "une aide concrète à l'autonomie alimentaire saine"
+  },
+  "fetes": {
+   "couleur": "#ff1fa8",
+   "nom": "Lieux de nos fêtes",
+   "texte": "dates et lieux en planification : buffet, spectacle vivant et graines données !",
+   "etat": "en préparation"
+  }
+ },
+ "lieux": [
+  {
+   "id": "crest",
+   "nom": "Crest",
+   "lat": 44.7283,
+   "lng": 5.0222,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "gap",
+   "nom": "Gap",
+   "lat": 44.5594,
+   "lng": 6.0786,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "briancon",
+   "nom": "Briançon",
+   "lat": 44.8986,
+   "lng": 6.6433,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "barcelonnette",
+   "nom": "Barcelonnette",
+   "lat": 44.3869,
+   "lng": 6.6522,
+   "cat": [
+    "artistes",
+    "agriculture",
+    "challenges",
+    "challenges"
+   ]
+  },
+  {
+   "id": "aubagne",
+   "nom": "Aubagne",
+   "lat": 43.2927,
+   "lng": 5.5708,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "aix-en-provence",
+   "nom": "Aix en Provence",
+   "lat": 43.5297,
+   "lng": 5.4474,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "aix-les-bains",
+   "nom": "Aix les Bains",
+   "lat": 45.6885,
+   "lng": 5.9153,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "sisteron",
+   "nom": "Sisteron",
+   "lat": 44.1953,
+   "lng": 5.9439,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "rians",
+   "nom": "Rians",
+   "lat": 43.6075,
+   "lng": 5.7556,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "chambery",
+   "nom": "Chambéry",
+   "lat": 45.5646,
+   "lng": 5.9178,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "la-bridoire",
+   "nom": "La Bridoire",
+   "lat": 45.5244,
+   "lng": 5.7442,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "saint-maximin",
+   "nom": "Saint Maximin",
+   "lat": 43.4527,
+   "lng": 5.8616,
+   "cat": [
+    "agriculture"
+   ]
+  },
+  {
+   "id": "vars",
+   "nom": "Vars",
+   "lat": 44.5786,
+   "lng": 6.6797,
+   "cat": [
+    "challenges"
+   ]
+  },
+  {
+   "id": "guillestre",
+   "nom": "Guillestre",
+   "lat": 44.6597,
+   "lng": 6.6492,
+   "cat": [
+    "challenges"
+   ]
+  },
+  {
+   "id": "la-tour-d-aigues",
+   "nom": "La Tour d'Aigues",
+   "lat": 43.7262,
+   "lng": 5.5503,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "aigueze",
+   "nom": "Aiguèze",
+   "lat": 44.3047,
+   "lng": 4.5592,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "marsanne",
+   "nom": "Marsanne",
+   "lat": 44.6436,
+   "lng": 4.8747,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "cleon-d-andran",
+   "nom": "Cléon d'Andran",
+   "lat": 44.6097,
+   "lng": 4.9372,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "soyans",
+   "nom": "Soyans",
+   "lat": 44.6406,
+   "lng": 5.0044,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "saillans",
+   "nom": "Saillans",
+   "lat": 44.6967,
+   "lng": 5.1944,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "die",
+   "nom": "Die",
+   "lat": 44.7536,
+   "lng": 5.3703,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "vassieux-en-vercors",
+   "nom": "Vassieux en Vercors",
+   "lat": 44.8956,
+   "lng": 5.37,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "voiron",
+   "nom": "Voiron",
+   "lat": 45.3644,
+   "lng": 5.5889,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "saint-geoire-en-valdaine",
+   "nom": "Saint Geoire en Valdaine",
+   "lat": 45.4583,
+   "lng": 5.6339,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "la-tour-du-pin",
+   "nom": "La Tour du Pin",
+   "lat": 45.5658,
+   "lng": 5.445,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "chorges",
+   "nom": "Chorges",
+   "lat": 44.5478,
+   "lng": 6.2789,
+   "cat": [
+    "artistes"
+   ]
+  },
+  {
+   "id": "digne-les-bains",
+   "nom": "Digne les Bains",
+   "lat": 44.0925,
+   "lng": 6.2356,
+   "cat": [
+    "artistes"
+   ]
+  }
+ ],
+ "evenements": [],
+ "besoins": [],
+ "actus": [
+  {
+   "id": "21-evenements-d-arts",
+   "titre": "21 événements d’arts joués par nos artistes",
+   "date": "2026-12-06",
+   "resume": "Nos artistes sont allés jouer dans 21 événements d’arts, dans différentes villes. Retrouve les en points orange sur notre carte.",
+   "corps": "Nos artistes sont allés jouer dans **21 événements d’arts**, dans différentes villes !\n\n## Les villes où nos artistes ont joué\n\nCrest, Gap, Briançon, Barcelonnette, Aubagne, Aix en Provence, Aix les Bains, Sisteron, Rians, Chambéry, La Bridoire, La Tour d’Aigues, Aiguèze, Marsanne, Cléon d’Andran, Soyans, Saillans, Die, Vassieux en Vercors, Voiron, Saint Geoire en Valdaine, La Tour du Pin, Chorges et Digne les Bains.\n\n## Merci à nos étoiles\n\nL’association ne serait rien sans nos étoiles, nos artistes. Musiciens, théâtres, conteurs et artistes qui jouent dans nos rues et nos villages en France.\n\nDe l’art dans nos villes et nos villages, et des sachets de graines donnés, participant à notre autonomie alimentaire.",
+   "photo": "",
+   "lien": "/2026/12/06/21-evenements-d-arts/",
+   "sansPartage": true
+  },
+  {
+   "id": "plus-de-120-sachets-de-graines",
+   "titre": "Plus de 120 sachets de graines donnés !",
+   "date": "2026-12-06",
+   "resume": "Jouer et Planter a donné plus de 120 sachets de graines à différents citoyens. Des graines de plantes comestibles, pour l’autonomie alimentaire de nos villages.",
+   "corps": "Grâce à vous, Jouer et Planter a donné **plus de 120 sachets de graines** à différents citoyens !\n\n## Des graines pour nourrir nos villages\n\nNous donnons dans chaque village des graines de plantes comestibles, afin de rendre une autonomie alimentaire à nos villages.\n\nTu as reçu un sachet ? Plante tes graines et regarde les pousser !",
+   "photo": "/images/sachet-graines-ouvert.jpg",
+   "lien": "/2026/12/06/plus-de-120-sachets-de-graines/",
+   "sansPartage": true
+  }
+ ]
+}

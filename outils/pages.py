@@ -7,7 +7,8 @@ Sans risque à relancer : chaque ajout est entouré de marqueurs <!--jp2:...--> 
 - met à jour le menu (en-tête et pied) sur toutes les pages ;
 - ajoute les compteurs et la photo du sachet de graines sur l'accueil, les documents sur /about/ ;
 - réécrit titres et descriptions (référencement), génère sitemap.xml et robots.txt.
-Les chiffres des compteurs et la photo de l'accueil se changent dans outils/contenu/site.json.
+La photo de l'accueil et les textes se changent dans outils/contenu/site.json.
+Les chiffres, la carte, l'agenda et les nouvelles viennent de public/donnees/app.json (publié depuis l'appli).
 """
 import html
 import json
@@ -19,6 +20,24 @@ PUB = RACINE / "public"
 CONTENU = RACINE / "outils" / "contenu"
 SITE = "https://joueretplanter.com"
 DONNEES = json.loads((CONTENU / "site.json").read_text(encoding="utf-8"))
+# Contenu publié depuis l'appli. C'est lui la source des chiffres et de la carte : site.json ne garde que les textes autour.
+APPLI = json.loads((PUB / "donnees" / "app.json").read_text(encoding="utf-8"))
+MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
+
+
+def reprendre_appli() -> None:
+    a, m, j = APPLI["carteMaj"].split("-")
+    DONNEES["carte"] = {
+        "maj": f"{int(j)} {MOIS[int(m) - 1]} {a}",
+        "categories": APPLI["categories"],
+        "lieux": [{k: x[k] for k in ("nom", "lat", "lng", "cat")} for x in APPLI["lieux"]],
+    }
+    for liste in (DONNEES["compteurs"], DONNEES["actions"]["compteurs"]):
+        for compteur, chiffre in zip(liste, APPLI["chiffres"]):
+            compteur["nombre"] = chiffre["nombre"]
+
+
+reprendre_appli()
 
 MENU = [
     ("/jouer/", "Jouer"),
@@ -39,8 +58,10 @@ def lire(p: Path) -> str:
 
 
 def ecrire(p: Path, t: str) -> None:
+    """Garde les fins de ligne du fichier existant (Windows ou Linux), pour ne pas polluer l'historique git."""
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(t, encoding="utf-8")
+    fin = "\r\n" if p.exists() and b"\r\n" in p.read_bytes() else "\n"
+    p.write_text(t, encoding="utf-8", newline=fin)
 
 
 def bloc(nom: str, contenu: str) -> str:
@@ -80,7 +101,7 @@ def menu(t: str, chemin: str) -> str:
         r'(<ul class="wp-block-navigation__container[^"]*">).*?(</ul>)',
         lambda m: m.group(1) + items + m.group(2), t, count=1, flags=re.S,
     )
-    pied = "".join(f'\n<li><a href="{h}">{n}</a></li>' for h, n in MENU) + '\n<li><a href="/ma-commune/">Ma commune veut une fête</a></li>\n<li><a href="/faire-un-dons/">Faire un don</a></li>\n'
+    pied = "".join(f'\n<li><a href="{h}">{n}</a></li>' for h, n in MENU) + '\n<li><a href="/ma-commune/">Ma commune veut une fête</a></li>\n<li><a href="/app/">L’appli</a></li>\n<li><a href="/faire-un-dons/">Faire un don</a></li>\n'
     t = re.sub(r'(<ul class="wp-block-list jp-liens">).*?(</ul>)', lambda m: m.group(1) + pied + m.group(2), t, count=1, flags=re.S)
     # restes WordPress inutiles
     t = re.sub(r'<meta content="" data-customproperties=.*?/>', "", t, flags=re.S)
@@ -128,6 +149,18 @@ def carte_bloc(titre: bool = True) -> str:
         f'<p class="jp2-note">Mise à jour le {c["maj"]}.</p>'
         '<script type="application/json" class="jp2-carte-data">' + json.dumps(c, ensure_ascii=False) + "</script>"
         "</div></section>"
+    )
+
+
+def appli_bloc() -> str:
+    """Encart de l'accueil : ouvrir l'appli."""
+    return (
+        '<section class="jp2-section jp2-section--creme alignfull"><div class="jp2-contenu jp2-encart-appli">'
+        '<img src="/app/img/icone.svg" alt="" width="150" height="150" loading="lazy">'
+        '<div><h2 class="jp2-titre">L’association dans ta poche</h2>'
+        '<p class="jp2-intro">Les prochaines fêtes, la carte des villages, tes événements et tes plantations. Gratuit, sans compte à créer.</p>'
+        '<div class="jp2-boutons"><a class="wp-block-button__link wp-element-button jp2-btn jp2-btn--orange" href="/app/">Ouvrir l’appli</a></div>'
+        '</div></div></section>'
     )
 
 
@@ -276,6 +309,11 @@ def main() -> None:
     urls = []
     for f in sorted(PUB.rglob("index.html")):
         rel = f.parent.relative_to(PUB).as_posix()
+        if rel.startswith("partage/"):
+            continue  # pages fabriquées par l'appli (api/_lib/rendu.mjs)
+        if rel == "app":
+            urls.append("/app/")
+            continue
         chemin = "/" if rel == "." else f"/{rel}/"
         t = lire(f)
         t = menu(t, chemin)
@@ -286,6 +324,8 @@ def main() -> None:
             k = t.index('<h2 class="wp-block-heading jp-titre-bandeau">Deviens bénévole')
             k = t.rindex('<div class="wp-block-cover alignfull', 0, k)
             t = t[:k] + bloc("carte", carte_bloc()) + t[k:]
+            t = retirer_bloc(t, "appli")
+            t = t.replace("<!--/jp2:carte-->", "<!--/jp2:carte-->" + bloc("appli", appli_bloc()), 1)
         if chemin in ("/", "/faire-un-dons/"):
             # Animation « chaque don devient une graine » juste au-dessus de la phrase, dans « À quoi sert votre don ? »
             t = retirer_bloc(t, "graine")

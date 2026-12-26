@@ -64,6 +64,85 @@
   });
 })();
 
+// ---------- Contenu publié depuis l'appli (/app/#/equipe) : /donnees/app.json ----------
+// Le HTML des pages reste valable sans ce fichier : on ne fait que le compléter ou le rafraîchir.
+var jpContenu = document.querySelector('.jp2-compteur, .jp2-section--carte, #haWidgetLight')
+  ? fetch('/donnees/app.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+  : Promise.resolve(null);
+
+(function () {
+  function el(balise, classe, texte) { var e = document.createElement(balise); if (classe) e.className = classe; if (texte) e.textContent = texte; return e; }
+  function lien(classe, texte, href) { var a = el('a', classe, texte); a.href = href; return a; }
+  function jour(m) { var p = m.slice(0, 10).split('-'); return new Date(+p[0], p[1] - 1, +p[2]); }
+  function dateLongue(m) { var t = jour(m).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); }
+  function heure(m) { return +m.slice(11, 13) + '\u00a0h' + (m.slice(14, 16) === '00' ? '' : '\u00a0' + m.slice(14, 16)); }
+  function ici() { var d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString(); }
+  function section(classe, titre) {
+    var s = el('section', 'jp2-section alignfull ' + classe), c = el('div', 'jp2-contenu');
+    c.appendChild(el('h2', 'jp2-titre', titre)); s.appendChild(c); s.contenu = c; return s;
+  }
+
+  jpContenu.then(function (d) {
+    if (!d) return;
+    // Compteurs (accueil et nos actions) : même ordre que dans l'appli
+    document.querySelectorAll('.jp2-compteurs').forEach(function (groupe) {
+      groupe.querySelectorAll('b[data-cible]').forEach(function (b, i) {
+        var c = d.chiffres[i]; if (!c || +b.getAttribute('data-cible') === c.nombre) return;
+        b.setAttribute('data-cible', c.nombre); b.textContent = c.nombre;
+      });
+    });
+    var accueil = location.pathname === '/', compteurs = document.querySelector('.jp2-dons');
+
+    // Prochains rendez vous, juste avant les compteurs de l'accueil
+    var maintenant = ici().slice(0, 16), auj = maintenant.slice(0, 10);
+    var avenir = d.evenements.filter(function (e) { return (e.fin || e.debut.slice(0, 10) + 'T23:59') >= maintenant && e.statut !== 'annule'; }).slice(0, 3);
+    if (accueil && compteurs && avenir.length) {
+      var s = section('jp2-section--creme jp2-agenda', avenir.length > 1 ? 'Nos prochains rendez vous' : 'Notre prochain rendez vous'), g = el('div', 'jp2-grille');
+      avenir.forEach(function (e) {
+        var a = lien('jp2-carte jp2-carte--lien jp2-evenement', '', '/app/#/evenement/' + encodeURIComponent(e.id));
+        if (e.photo) { var im = el('img'); im.src = e.photo; im.alt = ''; im.loading = 'lazy'; a.appendChild(im); }
+        a.appendChild(el('h3', '', e.titre));
+        a.appendChild(el('p', '', dateLongue(e.debut) + ' à ' + heure(e.debut)));
+        a.appendChild(el('p', '', [e.lieu, e.commune].filter(Boolean).join(', ')));
+        a.appendChild(el('span', 'jp2-fleche', 'Voir et participer →'));
+        g.appendChild(a);
+      });
+      s.contenu.appendChild(g);
+      var b = el('p', 'jp2-note'); b.appendChild(lien('', 'Voir tout l’agenda', '/app/#/agenda')); s.contenu.appendChild(b);
+      compteurs.parentNode.insertBefore(s, compteurs);
+    }
+    // Annonce du moment, sous le bandeau de l'accueil
+    if (accueil && compteurs && d.annonce) {
+      var n = d.annonce.lien ? lien('jp2-annonce alignfull', d.annonce.texte + ' →', d.annonce.lien) : el('p', 'jp2-annonce alignfull', d.annonce.texte);
+      var premier = document.querySelector('.jp2-agenda') || compteurs;
+      premier.parentNode.insertBefore(n, premier);
+    }
+    // Nouvelles publiées depuis l'appli, en tête du blog de l'accueil
+    var blog = accueil && document.querySelector('.wp-block-post-template, .wp-block-latest-posts');
+    var neuves = d.actus.filter(function (a) { return !a.lien && a.date <= auj; }).slice(0, 3);
+    if (blog && neuves.length) {
+      var gn = el('div', 'jp2-grille jp2-nouvelles');
+      neuves.forEach(function (x) {
+        var a = lien('jp2-carte jp2-carte--creme jp2-carte--lien jp2-evenement', '', '/app/#/actu/' + encodeURIComponent(x.id));
+        if (x.photo) { var im = el('img'); im.src = x.photo; im.alt = ''; im.loading = 'lazy'; a.appendChild(im); }
+        a.appendChild(el('h3', '', x.titre)); a.appendChild(el('p', '', x.resume)); a.appendChild(el('span', 'jp2-fleche', 'Lire la suite →'));
+        gn.appendChild(a);
+      });
+      blog.parentNode.insertBefore(gn, blog);
+    }
+    // Jauge de la collecte, au dessus du formulaire HelloAsso
+    var cadre = document.getElementById('haWidgetLight'), k = d.campagne;
+    if (cadre && k && (!k.fin || k.fin >= auj)) {
+      var j = el('div', 'jp2-collecte'), p = Math.min(100, Math.round(k.recolte / k.objectif * 100)), piste = el('div', 'jp2-collecte__piste'), tige = el('div');
+      tige.style.width = p + '%'; piste.appendChild(tige);
+      piste.setAttribute('role', 'img'); piste.setAttribute('aria-label', p + ' pour cent de l’objectif');
+      j.appendChild(el('h3', '', k.titre)); if (k.texte) j.appendChild(el('p', '', k.texte)); j.appendChild(piste);
+      j.appendChild(el('p', 'jp2-collecte__somme', k.recolte.toLocaleString('fr-FR') + ' € récoltés sur ' + k.objectif.toLocaleString('fr-FR') + ' €'));
+      cadre.parentNode.insertBefore(j, cadre);
+    }
+  });
+})();
+
 // ---------- Compteurs de l'accueil : animation jusqu'aux vrais chiffres ----------
 (function () {
   var nombres = document.querySelectorAll('.jp2-compteur b[data-cible]');
@@ -72,11 +151,11 @@
     entrees.forEach(function (e) {
       if (!e.isIntersecting) return;
       obs.unobserve(e.target);
-      var cible = +e.target.getAttribute('data-cible'), t0 = null;
+      var t0 = null;
       e.target.textContent = '0';
       function pas(t) {
         t0 = t0 || t;
-        var p = Math.min(1, (t - t0) / 1400);
+        var p = Math.min(1, (t - t0) / 1400), cible = +e.target.getAttribute('data-cible');
         e.target.textContent = Math.round(cible * (1 - Math.pow(1 - p, 3)));
         if (p < 1) requestAnimationFrame(pas);
       }
@@ -87,7 +166,8 @@
 })();
 
 // ---------- Carte des actions (accueil, dons, /carte/) ----------
-window.addEventListener('load', function () {
+// Les lieux viennent de l'appli s'ils sont disponibles, sinon de la page. Les fêtes de l'agenda s'ajoutent toutes seules.
+window.addEventListener('load', function () { jpContenu.then(function (publie) {
   if (!window.L) return;
   // Décalage des points quand une ville a plusieurs catégories (Barcelonnette...)
   var DECALAGES = [[0, 0], [16, 0], [-16, 0], [0, 16]];
@@ -95,6 +175,17 @@ window.addEventListener('load', function () {
     var zone = section.querySelector('.jp2-carte-map'), data = section.querySelector('.jp2-carte-data');
     if (!zone || !data) return;
     var c = JSON.parse(data.textContent);
+    if (publie) {
+      c.lieux = publie.lieux.map(function (l) { return { nom: l.nom, lat: l.lat, lng: l.lng, cat: l.cat.filter(function (k) { return c.categories[k]; }) }; });
+      publie.evenements.forEach(function (e) {
+        if (e.type !== 'fete' || e.statut === 'annule' || e.lat === undefined || !c.categories.fetes) return;
+        var deja = c.lieux.filter(function (l) { return l.nom.toLowerCase() === e.commune.toLowerCase(); })[0];
+        if (!deja) c.lieux.push({ nom: e.commune, lat: e.lat, lng: e.lng, cat: ['fetes'] });
+        else if (deja.cat.indexOf('fetes') < 0) deja.cat.push('fetes');
+      });
+      var note = section.querySelector('.jp2-note');
+      if (note && publie.carteMaj) { var j = publie.carteMaj.split('-'); note.textContent = 'Mise à jour le ' + new Date(+j[0], j[1] - 1, +j[2]).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '.'; }
+    }
     var carte = L.map(zone, { scrollWheelZoom: false });
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18, attribution: '&copy; contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -126,7 +217,7 @@ window.addEventListener('load', function () {
     });
     if (points.length) carte.fitBounds(points, { padding: [30, 30] });
   });
-});
+}); });
 
 // ---------- Page dons : « chaque don devient une graine de bonheur » ----------
 // Chaque image est une fonction pure du temps t (ms). ?t=2.5 dans l'adresse fige l'instant 2,5 s.
