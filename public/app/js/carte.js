@@ -10,7 +10,7 @@ export async function chargerLeaflet() {
 const poserFranceQuandPret = (L, c) => c.whenReady(() => poserFrance(L, c));
 export function fondDeCarte(L, zone, options = {}) {
   const c = L.map(zone, { scrollWheelZoom: false, zoomControl: false, minZoom: 5, ...options });
-  L.control.zoom({ zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(c);
+  L.control.zoom({ position: 'bottomleft', zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(c);
   c.attributionControl.setPrefix(false);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { minZoom: 10, maxZoom: 18, attribution: 'IGN, INSEE, &copy; contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(c);
   poserFranceQuandPret(L, c);
