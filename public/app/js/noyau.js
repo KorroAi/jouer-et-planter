@@ -81,13 +81,8 @@ const TRACES = {
 };
 export const icone = (n) => brut(`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${TRACES[n]}</svg>`);
 
-/* ---------- Fleurs : une couleur de pétale par catégorie, comme les points de la carte ---------- */
-export function fleur(couleurs, { petales = 7, tige = 0, classe = '' } = {}) {
-  const n = couleurs.length > 1 ? 8 : petales;
-  const p = Array.from({ length: n }, (_, i) => `<ellipse cy="-15" rx="8" ry="12.5" fill="${couleurs[i % couleurs.length]}" transform="rotate(${(i * 360) / n})"/>`).join('');
-  const t = tige ? `<path class="tige" d="M0 0Q5 ${tige / 2} 0 ${tige}" fill="none"/><path class="feuille" d="M2 ${tige * 0.6}q14 -12 20 -2q-10 9 -20 2z"/>` : '';
-  return brut(`<svg class="fleur ${classe}" viewBox="-29 -29 58 ${58 + Math.max(0, tige - 29)}" aria-hidden="true">${t}<g class="tete">${p}<circle r="8.5" fill="#fff3d6"/></g></svg>`);
-}
+/* ---------- Pastille : une couleur par catégorie, comme sur la carte ---------- */
+export const pastille = (c) => brut(`<i class="couleur" style="background:${c.length > 1 ? `conic-gradient(${c.map((x, i) => `${x} ${(i * 360) / c.length}deg ${((i + 1) * 360) / c.length}deg`).join(',')})` : c[0]}"></i>`);
 
 /* ---------- Messages courts ---------- */
 export function message(texte, { duree = 4200, action, libelle } = {}) {

@@ -124,9 +124,9 @@ test('dons, partage, code à scanner, newsletter', async () => {
 
 test('carte : filtres, recherche, près de moi', async () => {
   const { p, erreurs, aller } = await ouvrir({ donnees: remplies() });
-  await aller('carte'); await p.locator('.point-fleur').first().waitFor(); assert.equal(await p.locator('.point-fleur').count(), 27);
-  await p.locator('[data-filtre=agriculture]').click(); assert.equal(await p.locator('.point-fleur').count(), 2);
-  await p.locator('[data-filtre=agriculture]').click(); assert.equal(await p.locator('.point-fleur').count(), 27);
+  await aller('carte'); await p.locator('.point-carte').first().waitFor(); assert.equal(await p.locator('.point-carte').count(), 27);
+  await p.locator('[data-filtre=agriculture]').click(); assert.equal(await p.locator('.point-carte').count(), 2);
+  await p.locator('[data-filtre=agriculture]').click(); assert.equal(await p.locator('.point-carte').count(), 27);
   await p.locator('[data-filtre=fetes]').click(); assert.equal(await p.locator('#villes li').count(), 1, 'la fête de l’agenda est sur la carte');
   await p.locator('[data-filtre=fetes]').click(); await p.fill('#ville', 'briancon'); await p.locator('#villes button').click(); await p.locator('.leaflet-popup-content').getByText('Briançon').waitFor();
   await p.locator('#pres').click(); await p.getByText('tout près').waitFor();

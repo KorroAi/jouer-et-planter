@@ -70,7 +70,7 @@ export function pagePartage(type, e) {
   const resume = evenement
     ? `${e.statut === 'annule' ? 'Annulé. ' : ''}${quand[0].toUpperCase()}${quand.slice(1)}, ${lieuComplet(e)}. ${e.description.replace(/[*#]+/g, '').replace(/\s+/g, ' ').slice(0, 160)}`.trim()
     : e.resume;
-  const image = SITE + (e.photo || '/app/img/partage.png');
+  const image = SITE + (e.photo || '/app/img/partage.jpg');
   const donnees = evenement ? {
     '@context': 'https://schema.org', '@type': 'Event', name: e.titre, startDate: e.debut, endDate: finDe(e), description: resume, image: [image],
     eventStatus: `https://schema.org/${e.statut === 'annule' ? 'EventCancelled' : 'EventScheduled'}`, eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',

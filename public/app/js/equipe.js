@@ -1,8 +1,8 @@
 // Espace équipe : tout ce qui est publié ici arrive sur le site et dans l'appli.
-import { $, $$, aujourdhui, brut, confirmer, copier, dateLongue, dateSimple, fenetre, fleur, heure, html, icone, lieuComplet, message, nombre, partager, passe, pluriel, simplifier } from './noyau.js';
+import { $, $$, aujourdhui, brut, confirmer, copier, dateLongue, dateSimple, fenetre, heure, html, icone, lieuComplet, message, nombre, partager, passe, pluriel, simplifier } from './noyau.js';
 import { donnees, installer, lireEnLigne } from './donnees.js';
 import { BESOINS, TYPES, adressePartage } from './vues.js';
-import { chargerLeaflet, fondDeCarte, pointFleur } from './carte.js';
+import { chargerLeaflet, fondDeCarte, pointCarte } from './carte.js';
 import { stand } from './actions.js';
 import { abonnementActuel, abonner, etatAlertes, lireLien } from './lien.js';
 
@@ -83,7 +83,7 @@ function brancherLieu(form, etat, nom, surChoix) {
   const placer = (lat, lng, zoom) => {
     etat.lat = lat; etat.lng = lng; dire();
     if (!carte) return;
-    if (marqueur) marqueur.setLatLng([lat, lng]); else marqueur = L.marker([lat, lng], { icon: pointFleur(L, ['#ff1fa8']) }).addTo(carte);
+    if (marqueur) marqueur.setLatLng([lat, lng]); else marqueur = L.marker([lat, lng], { icon: pointCarte(L, ['#ff1fa8']) }).addTo(carte);
     if (zoom) carte.setView([lat, lng], zoom, { animate: false });
   };
   const fermer = () => { liste.hidden = true; liste.innerHTML = ''; };
@@ -131,7 +131,7 @@ function ecranConnexion() {
       const montrer = () => {
         if (parti) return;
         if (!session.configure) {
-          z.innerHTML = html`<div class="vide">${fleur(['#e9c98f'], { tige: 46 })}<h2>L’espace équipe n’est pas encore activé</h2><p>Il manque un réglage dans Vercel. La marche à suivre est dans le fichier APPLI.md du projet.</p><ul class="coches coches--manque">${(session.manques || []).map((m) => html`<li>${m}</li>`)}</ul></div>`; return;
+          z.innerHTML = html`<div class="vide"><h2>L’espace équipe n’est pas encore activé</h2><p>Il manque un réglage dans Vercel. La marche à suivre est dans le fichier APPLI.md du projet.</p><ul class="coches coches--manque">${(session.manques || []).map((m) => html`<li>${m}</li>`)}</ul></div>`; return;
         }
         z.innerHTML = html`<p class="chapeau">Publie une date, une nouvelle ou un lieu : le site et l’appli se mettent à jour ensemble.</p><form class="formulaire"><label>Ton prénom<input name="nom" required maxlength="40" autocomplete="username"></label><label>Mot de passe de l’équipe<input name="motDePasse" type="password" required autocomplete="current-password"></label><button class="btn btn--vert btn--gros">Entrer</button><p class="retour retour--erreur" role="alert"></p></form>`;
         $('form', z).addEventListener('submit', async (e) => {
@@ -218,7 +218,7 @@ const ficheDemande = (x) => html`<li class="fiche-demande ${x.fait && 'fiche-dem
   <div class="boutons">${joindre(x.contact, 'Jouer et Planter')}<button type="button" class="btn btn--petit btn--clair" data-fait="${x.id}" data-etat="${x.fait ? '' : 'oui'}">${x.fait ? 'Remettre à traiter' : html`${icone('coche')} Traité`}</button><button type="button" class="rond" data-jeter="${x.id}" aria-label="Supprimer la demande de ${x.nom}">${icone('poubelle')}</button></div></li>`;
 const demandes = () => avecBoite('Demandes et messages', () => {
   const a = boite.demandes.filter((x) => !x.fait), f = boite.demandes.filter((x) => x.fait);
-  return html`${a.length ? html`<h2 class="cache">À traiter</h2><ul class="fiches">${a.map(ficheDemande)}</ul>` : html`<div class="vide">${fleur(['#4e9b24'], { tige: 46 })}<h2>Tout est traité</h2><p>Les bénévoles, les villages, les artistes et les messages arrivent ici.</p></div>`}
+  return html`${a.length ? html`<h2 class="cache">À traiter</h2><ul class="fiches">${a.map(ficheDemande)}</ul>` : html`<div class="vide"><h2>Tout est traité</h2><p>Les bénévoles, les villages, les artistes et les messages arrivent ici.</p></div>`}
   ${f.length > 0 && html`<details class="plus"><summary>Déjà traitées (${f.length})${icone('plus')}</summary><ul class="fiches">${f.map(ficheDemande)}</ul></details>`}`;
 }, async (e, faire) => {
   const f = e.target.closest('[data-fait]'), j = e.target.closest('[data-jeter]');
@@ -237,7 +237,7 @@ function inscrits(id) {
     return html`<div class="bilan"><div><b>${nombre(n.personnes)}</b>${n.personnes > 1 ? 'personnes' : 'personne'}</div><div><b>${n.aides}</b>${n.aides > 1 ? 'coups de main' : 'coup de main'}</div><div><b>${n.places}</b>${n.places > 1 ? 'places proposées' : 'place proposée'}</div><div><b>${n.cherchent}</b>sans voiture</div></div>
     ${l().length ? html`<div class="boutons"><button type="button" class="btn btn--vert" data-tous>${icone('email')} Écrire aux inscrits</button><button type="button" class="btn btn--clair" data-liste>${icone('copier')} Copier la liste</button></div>
     ${utiles.length > 0 && html`<section><h2>Coups de main et trajets</h2><ul class="fiches">${utiles.map(fiche)}</ul></section>`}${autres.length > 0 && html`<section><h2>Ils viennent</h2><ul class="fiches">${autres.map(fiche)}</ul></section>`}`
-    : html`<div class="vide">${fleur(['#fd9a08'], { tige: 46 })}<h2>Personne pour le moment</h2><p>Partage l’événement pour recevoir les premières réponses.</p></div>`}<p><a href="#/equipe/evenement/${id}">Modifier l’événement</a></p>`;
+    : html`<div class="vide"><h2>Personne pour le moment</h2><p>Partage l’événement pour recevoir les premières réponses.</p></div>`}<p><a href="#/equipe/evenement/${id}">Modifier l’événement</a></p>`;
   }, async (x, faire) => {
     const j = x.target.closest('[data-jeter]');
     if (j && await confirmer('Retirer cette inscription ?', 'La personne ne sera plus comptée.', 'Retirer')) faire({ action: 'desinscrire', evenement: id, id: j.dataset.jeter });

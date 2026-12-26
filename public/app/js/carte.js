@@ -1,22 +1,39 @@
-// La carte (Leaflet) : la France dessinée, puis OpenStreetMap quand on s'approche. Les points sont des fleurs aux couleurs des catégories.
-import { placerNoms, poserFrance } from './decor.js';
-import { $, $$, chargerScript, fleur, html, message, simplifier } from './noyau.js';
+// La carte (Leaflet) : la France dessinée, puis OpenStreetMap quand on s'approche. Une couleur par catégorie.
+import { CONTOUR, LIMITES } from './france.js';
+import { $, $$, chargerScript, html, message, pastille, simplifier } from './noyau.js';
 
 export async function chargerLeaflet() {
   if (!$('#css-leaflet')) document.head.append(Object.assign(document.createElement('link'), { id: 'css-leaflet', rel: 'stylesheet', href: '/app/vendor/leaflet.css' }));
   if (!window.L) await chargerScript('/app/vendor/leaflet.js');
   return window.L;
 }
-const poserFranceQuandPret = (L, c) => c.whenReady(() => poserFrance(L, c));
+/** Place les noms sans qu'ils se chevauchent : rend, pour chaque point, le côté du nom ou rien. */
+function placerNoms(points, { taille = 13, rayon = 12, reserves = [] } = {}) {
+  const pris = [...points.map((p) => [p.x - rayon, p.y - rayon, p.x + rayon, p.y + rayon]), ...reserves], libre = (b, i) => pris.every((o, j) => j === i || b[2] < o[0] || b[0] > o[2] || b[3] < o[1] || b[1] > o[3]);
+  return points.map((p, i) => {
+    const l = p.nom.length * taille * 0.56 + 6, h = taille * 0.62;
+    for (const [cote, b] of [['droite', [p.x + rayon, p.y - h, p.x + rayon + l, p.y + h]], ['gauche', [p.x - rayon - l, p.y - h, p.x - rayon, p.y + h]]]) {
+      if (b[0] > 2 && b[2] < p.w - 2 && libre(b, i)) { pris.push(b); return cote; }
+    }
+    return null;
+  });
+}
+/** Fond de la grande carte : la France dessinée, puis le plan détaillé quand on s'approche. */
+const poserFrance = (L, carte) => {
+  const rendu = L.canvas({ padding: 0.5 }), g = L.layerGroup([L.polygon(CONTOUR, { renderer: rendu, stroke: false, fillColor: '#3f44b8', fillOpacity: 1, interactive: false }), ...LIMITES.map((l) => L.polyline(l, { renderer: rendu, color: '#5d62cf', weight: 1.2, interactive: false }))]);
+  const voir = () => { const loin = carte.getZoom() < 10; if (loin) g.addTo(carte); else g.remove(); carte.getContainer().classList.toggle('plan--loin', loin); };
+  carte.on('zoomend', voir); voir();
+};
+
 export function fondDeCarte(L, zone, options = {}) {
   const c = L.map(zone, { scrollWheelZoom: false, zoomControl: false, minZoom: 5, ...options });
   L.control.zoom({ zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(c);
   c.attributionControl.setPrefix(false);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { minZoom: 10, maxZoom: 18, attribution: 'IGN, INSEE, &copy; contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(c);
-  poserFranceQuandPret(L, c);
+  c.whenReady(() => poserFrance(L, c));
   return c;
 }
-export const pointFleur = (L, couleurs, taille = 34, nom = '') => L.divIcon({ className: 'point-fleur', html: String(html`${fleur(couleurs)}${nom && html`<span class="nom">${nom}</span>`}`), iconSize: [taille, taille], iconAnchor: [taille / 2, taille / 2], popupAnchor: [0, -taille / 2 + 4] });
+export const pointCarte = (L, couleurs, taille = 22, nom = '') => L.divIcon({ className: 'point-carte', html: String(html`${pastille(couleurs)}${nom && html`<span class="nom">${nom}</span>`}`), iconSize: [taille, taille], iconAnchor: [taille / 2, taille / 2], popupAnchor: [0, -taille / 2 + 4] });
 
 const distance = (a, b) => {
   const r = Math.PI / 180, x = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2;
@@ -37,12 +54,12 @@ export function ouvrirCarte(el, d) {
   };
   function dessiner() {
     const l = visibles();
-    liste.innerHTML = l.length ? html`${l.map((x) => html`<li><button type="button" data-lieu="${x.id}">${fleur(x.vues.map((c) => d.categories[c].couleur))}<span>${x.nom}${x.km !== undefined && html`<small>${x.km < 1 ? 'tout près' : `à ${Math.round(x.km)} km`}</small>`}</span></button></li>`)}`
+    liste.innerHTML = l.length ? html`${l.map((x) => html`<li><button type="button" data-lieu="${x.id}">${pastille(x.vues.map((c) => d.categories[c].couleur))}<span>${x.nom}${x.km !== undefined && html`<small>${x.km < 1 ? 'tout près' : `à ${Math.round(x.km)} km`}</small>`}</span></button></li>`)}`
       : html`<li class="villes__rien">Aucun lieu trouvé.</li>`;
     if (!carte) return;
     marqueurs.forEach((m) => m.remove()); marqueurs = new Map();
     for (const x of l) {
-      const m = L.marker([x.lat, x.lng], { icon: pointFleur(L, x.vues.map((c) => d.categories[c].couleur), 30, x.nom.replace(/'/g, '’')), title: x.nom, alt: x.nom }).addTo(carte);
+      const m = L.marker([x.lat, x.lng], { icon: pointCarte(L, x.vues.map((c) => d.categories[c].couleur), 20, x.nom.replace(/'/g, '’')), title: x.nom, alt: x.nom }).addTo(carte);
       m.bindPopup(String(html`<b>${x.nom}</b>${x.vues.map((c) => html`<br><i style="background:${d.categories[c].couleur}"></i>${d.categories[c].nom} (${d.categories[c].texte})`)}`));
       m._pointNom = () => { const p = carte.latLngToContainerPoint(m.getLatLng()); return { x: p.x, y: p.y }; };
       marqueurs.set(x.id, m);
@@ -52,7 +69,7 @@ export function ouvrirCarte(el, d) {
   }
   /** Les noms des villages, quand il y a la place. */
   function nommer() {
-    const l = [...marqueurs.values()], w = zone.clientWidth, cotes = placerNoms(l.map((m) => ({ ...m._pointNom(), nom: m.options.title, w })), { taille: 14, rayon: 14, reserves: [[0, 0, 60, 106]] });
+    const l = [...marqueurs.values()], w = zone.clientWidth, cotes = placerNoms(l.map((m) => ({ ...m._pointNom(), nom: m.options.title, w })), { taille: 14, rayon: 12, reserves: [[0, 0, 60, 106]] });
     l.forEach((m, i) => { const n = m.getElement()?.querySelector('.nom'); if (n) n.className = `nom ${cotes[i] ? `nom--${cotes[i]}` : ''}`; });
   }
 

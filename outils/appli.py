@@ -15,7 +15,7 @@ PUB = Path(__file__).resolve().parent.parent / "public"
 APP = PUB / "app"
 POLICES = ["assets/fonts/X7n64b87HvSqjb_WIi2yDCRwoQ_k7367_DWu89U.woff2",
            "wp-content/themes/twentytwentyfive/assets/fonts/manrope/Manrope-VariableFont_wght.woff2"]
-EXCLUS = {"sw.js", "img/partage.png"}
+EXCLUS = {"sw.js", "img/partage.jpg"}
 
 
 def liste():

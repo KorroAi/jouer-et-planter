@@ -58,7 +58,7 @@ Newsletter : **Brevo** (remplace Jetpack). Domaine : transfert de WordPress.com 
 - Après tout changement dans `public/app/` : `python3 outils/appli.py`. Tests : `node --test --test-concurrency=1 outils/tests/*.test.mjs`.
 - Inscriptions, demandes et alertes : `api/public.mjs`, `api/rappels.mjs`, mémoire Upstash (jamais dans le dépôt, qui est public).
 - L'appli doit rester simple : cinq onglets, un but par écran, formulaires courts (demande de l'utilisateur, 26/12/2026).
-- Dessins de l'appli (fête de village, carte illustrée, boutons) : `public/app/js/decor.js`, une fleur du pré par lieu de la carte. Fond de carte : `outils/contour_france.py`.
+- Style de l'appli : aplats orange, bleu et forêt bord à bord, grande typographie Fredoka, listes à filets, vraies photos. Pas de dessins, de personnages, de fleurs ni de cartes pastel. Sachets détourés : `public/app/img/sachet-*.webp`. Fond de carte : `outils/contour_france.py`.
 - `brevo.py` met aussi à jour `public/app/js/config.js`. Mot de passe et jeton : uniquement dans Vercel.
 
 ## Aperçu local

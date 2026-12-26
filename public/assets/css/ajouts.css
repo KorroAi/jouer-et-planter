@@ -201,6 +201,6 @@ a.jp2-annonce:hover { text-decoration: underline; }
 .jp2-collecte__piste div { height: 100%; border-radius: 99px; background: #2f6b17; }
 .jp2-collecte__somme { font-family: Fredoka, sans-serif; font-weight: 600; }
 .jp2-encart-appli { display: grid; grid-template-columns: 150px 1fr; gap: clamp(20px, 4vw, 48px); align-items: center; }
-.jp2-encart-appli img { width: 100%; height: auto; display: block; border-radius: 22%; }
+.jp2-encart-appli img { width: 100%; height: auto; display: block; }
 .jp2-encart-appli .jp2-boutons { justify-content: flex-start; }
 @media (max-width: 600px) { .jp2-encart-appli { grid-template-columns: 1fr; justify-items: center; text-align: center; } .jp2-encart-appli img { width: 120px; } .jp2-encart-appli .jp2-boutons { justify-content: center; } }
