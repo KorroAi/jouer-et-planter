@@ -35,6 +35,9 @@ def reprendre_appli() -> None:
     for liste in (DONNEES["compteurs"], DONNEES["actions"]["compteurs"]):
         for compteur, chiffre in zip(liste, APPLI["chiffres"]):
             compteur["nombre"] = chiffre["nombre"]
+    for compteur, chiffre in zip(DONNEES["compteurs"], APPLI["chiffres"]):
+        compteur["texte"] = chiffre["texte"]
+        compteur["prefixe"] = f'{chiffre["prefixe"]} ' if chiffre["prefixe"] else ""
 
 
 reprendre_appli()

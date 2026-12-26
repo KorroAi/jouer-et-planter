@@ -229,7 +229,12 @@ test('activer puis arrêter les alertes', async () => {
   const abo = () => [...(s.mem.m.get('jp:local:alertes')?.values() || [])].map((x) => JSON.parse(x));
   await venir(p); await p.getByRole('button', { name: 'Me le rappeler la veille' }).click(); await p.getByText('C’est bon, tu seras prévenu.').waitFor(); assert.deepEqual(abo().map((a) => a.evenements), [['bientot']]);
   await aller('moi'); const b = p.getByRole('button', { name: /Alertes sur ce téléphone/ }); await p.getByText('Activées').waitFor(); await b.click(); await p.getByText('Alertes arrêtées.').waitFor(); assert.equal(abo().length, 0); assert.equal(await b.getAttribute('aria-pressed'), 'false');
-  await b.click(); await p.getByText('C’est bon').waitFor(); await aller('evenement/bientot'); await p.getByRole('button', { name: 'Je ne viens plus' }).click(); await p.locator('[data-oui]').click(); await p.getByText('à une prochaine fois').waitFor(); assert.deepEqual(abo().map((a) => a.evenements), [[]]);
+  // Les alertes de l'équipe et celles du public sont séparées, même sur un seul téléphone
+  await aller('equipe'); await p.fill('[name=nom]', 'Ken'); await p.fill('[name=motDePasse]', 'jouer et planter'); await p.getByRole('button', { name: 'Entrer' }).click(); await p.getByRole('button', { name: /Me prévenir ici/ }).click(); await p.getByText('à chaque inscription et à chaque demande').waitFor();
+  const equipe = () => s.mem.m.get('jp:local:equipe')?.size || 0; assert.equal(equipe(), 1); assert.equal(abo().length, 0);
+  await aller('moi'); await p.getByText('Nouvelles dates et rappel la veille').waitFor(); assert.equal(await b.getAttribute('aria-pressed'), 'false');
+  await b.click(); await p.getByText('C’est bon').waitFor(); assert.equal(abo().length, 1); await b.click(); await p.getByText('Alertes arrêtées.').last().waitFor(); assert.equal(abo().length, 0); assert.equal(equipe(), 1); assert.ok(await p.evaluate(() => sessionStorage.getItem('abo')));
+  await b.click(); await p.getByText('C’est bon').last().waitFor(); await aller('evenement/bientot'); await p.getByRole('button', { name: 'Je ne viens plus' }).click(); await p.locator('[data-oui]').click(); await p.getByText('à une prochaine fois').waitFor(); assert.deepEqual(abo().map((a) => a.evenements), [[]]);
   assert.deepEqual(erreurs, []);
 });
 
@@ -249,4 +254,54 @@ test('un fichier refusé au démarrage : l’appli se recharge seule, puis propo
   await p.goto(`${s.url}/app/`); await p.getByRole('heading', { name: 'Jouer pour s’unir' }).waitFor();
   refus = 99; await p.evaluate(() => sessionStorage.setItem('jp:secours', '1')); await p.reload(); await p.getByText('L’appli n’a pas pu s’ouvrir').waitFor();
   refus = 0; await p.getByRole('button', { name: 'Réessayer' }).click(); await p.getByRole('heading', { name: 'Jouer pour s’unir' }).waitFor(); await n.close(); await s.fermer();
+});
+
+/* ---------- Défauts trouvés pendant l'audit de décembre 2026 : ils ne doivent pas revenir ---------- */
+const entrer = async (p, aller) => { await aller('equipe'); await p.fill('[name=nom]', 'Ken'); await p.fill('[name=motDePasse]', 'jouer et planter'); await p.getByRole('button', { name: 'Entrer' }).click(); await p.getByRole('heading', { name: 'Bonjour Ken' }).waitFor(); };
+
+test('sans réponse du serveur, « J’y vais » ne fait jamais croire que c’est noté', async () => {
+  const { s, c, p, aller } = await ouvrir({ donnees: remplies() }); await c.route('**/api/public/', (r) => r.abort());
+  await aller('evenement/bientot'); await p.getByRole('button', { name: 'J’y vais' }).click(); await p.getByText('Pas de connexion.').waitFor(); assert.equal(await p.locator('.oui').count(), 0);
+  await c.unroute('**/api/public/'); await venir(p); await p.getByText('L’équipe sait').waitFor(); assert.equal(s.mem.m.get('jp:local:inscrits:bientot').size, 1);
+});
+
+test('réponse gardée avant l’activation : à confirmer quand l’équipe reçoit les inscriptions', async () => {
+  const { s, p, aller } = await ouvrir({ donnees: remplies(), memoire: false }); await aller('evenement/bientot'); await p.getByRole('button', { name: 'J’y vais' }).click(); await p.locator('.oui').waitFor();
+  Object.assign(process.env, { KV_REST_API_URL: s.mem.url, KV_REST_API_TOKEN: 'memoire-de-test' }); await p.reload(); assert.equal(await p.locator('.oui').count(), 0);
+  await venir(p); await p.getByText('L’équipe sait').waitFor(); assert.equal(s.mem.m.get('jp:local:inscrits:bientot').size, 1);
+});
+
+test('sans heure de fin, une fête dure jusqu’au soir', async () => {
+  const { p, aller } = await ouvrir({ donnees: { ...remplies(), evenements: [evt('matin', 'Fête du matin', 0, { debut: jour(0, '00:01'), fin: '' })] } });
+  await p.clock.setFixedTime(new Date(`${jour(0, '18:00')}`)); await aller(''); await p.getByText('En ce moment').waitFor(); await p.getByRole('button', { name: 'J’y vais' }).waitFor();
+});
+
+test('photo pas encore en ligne : elle apparaît toute seule', async () => {
+  const d = remplies(); d.evenements[1].photo = '/donnees/photos/essai.jpg'; const { s, p, aller } = await ouvrir({ donnees: d });
+  await aller('evenement/bientot'); await p.waitForTimeout(400); assert.equal(await p.locator('.fiche__photo').isVisible(), false);
+  s.git.fichiers.set('public/donnees/photos/essai.jpg', readFileSync(`${RACINE}public/images/sachet-graines-ouvert.jpg`)); await p.locator('.fiche__photo').waitFor({ state: 'visible' });
+  const v = JSON.parse(readFileSync(`${RACINE}vercel.json`, 'utf8')).headers.find((h) => h.source.includes('photos')); assert.ok(!v.headers.some((h) => h.key === 'Cache-Control'), 'une photo absente ne doit jamais être gardée en mémoire');
+});
+
+test('équipe : après publication on voit la mise en ligne, et tous les inscrits restent accessibles', async () => {
+  const d = remplies(); for (let i = 0; i < 6; i++) d.evenements.push(evt(`n${i}`, `Rendez vous ${i}`, 20 + i));
+  const { s, p, erreurs, aller } = await ouvrir({ donnees: d }); await entrer(p, aller);
+  await p.evaluate(() => scrollTo(0, 9999)); await p.getByRole('link', { name: /Le bandeau de l’accueil/ }).click(); await p.fill('textarea[name=texte]', 'Bonjour à tous'); await p.getByRole('button', { name: 'Publier' }).click();
+  await p.locator('#suivi').getByText('L’annonce').waitFor(); assert.equal(await p.evaluate(() => scrollY), 0);
+  await aller('equipe/evenement/n5'); await p.getByRole('link', { name: 'Voir les inscrits' }).click(); await p.getByText('Personne pour le moment').waitFor();
+  // Une panne au mauvais moment ne bloque pas les boutons
+  s.mem.m.set('jp:local:demandes', new Map([['d1', JSON.stringify({ type: 'message', nom: 'Zoé', contact: 'z@d.fr', commune: '', mot: 'Coucou', le: new Date().toISOString(), fait: false })]]));
+  await aller('equipe/demandes'); await p.getByText('Coucou').waitFor(); s.mem.panne = true; await p.getByRole('button', { name: 'Traité' }).click(); await p.locator('.message').waitFor(); s.mem.panne = false;
+  await p.getByRole('button', { name: 'Traité' }).click(); await p.getByText('Tout est traité').waitFor(); assert.deepEqual(erreurs, []);
+});
+
+test('commune choisie dans la liste : le brouillon la garde en entier', async () => {
+  const { p, aller } = await ouvrir({}); await entrer(p, aller); await aller('equipe/evenement/nouveau');
+  await p.locator('[name=commune]').pressSequentially('cres', { delay: 20 }); await p.getByRole('button', { name: /Crest Drôme/ }).click(); await p.reload(); await p.getByText('Ton brouillon a été retrouvé').waitFor();
+  assert.equal(await p.inputValue('[name=commune]'), 'Crest'); await p.getByText('Touche la carte pour déplacer le point.').waitFor();
+});
+
+test('les chiffres modifiés arrivent aussi sur le site, mots compris', async () => {
+  const d = remplies(); d.chiffres[0] = { ...d.chiffres[0], prefixe: 'près de', nombre: 300, texte: 'sachets offerts' }; const { s, p } = await ouvrir({ donnees: d });
+  await p.goto(`${s.url}/`); const b = p.locator('.jp2-compteur').first(); await b.getByText('sachets offerts').waitFor(); await b.scrollIntoViewIfNeeded(); await b.getByText('près de 300').waitFor();
 });

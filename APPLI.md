@@ -34,7 +34,7 @@ Quelqu'un quitte l'équipe : changer `JP_ADMIN_MOT_DE_PASSE` et redéployer, tou
 
 ## Au quotidien
 
-Dans l'appli : *Mes dates*, puis *Espace équipe*.
+Dans l'appli : *Mes événements*, puis *Espace équipe*.
 
 - **À suivre** : les demandes (bénévoles, villages, artistes, messages) avec appel, WhatsApp, SMS ou email en un geste, et pour chaque
   événement qui vient, qui aide, qui propose ou cherche une place en voiture.

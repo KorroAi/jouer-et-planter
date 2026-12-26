@@ -3,7 +3,7 @@ import { $, fermerFenetres, html, icone, message } from './noyau.js';
 import { charger, donnees, estHorsLigne, surContenu } from './donnees.js';
 import { nouveautes, preparerVus, surMoi } from './moi.js';
 import { VUES } from './vues.js';
-import { lireLien, surLien } from './lien.js';
+import { entretenirAlertes, lireLien, surLien } from './lien.js';
 import { ACTIONS, ENVOIS, montrerAlertes, montrerInstallation } from './actions.js';
 
 const zone = $('#contenu');
@@ -11,7 +11,8 @@ const MENU = [['', 'Accueil', 'maison'], ['agenda', 'Agenda', 'agenda'], ['don',
 const MENU_LARGE = [['', 'Accueil'], ['agenda', 'Agenda'], ['aider', 'Aider'], ['actus', 'Nouvelles'], ['carte', 'Carte'], ['asso', 'L’association'], ['moi', 'Mes événements']];
 const PARENT = { evenement: 'agenda', actu: 'actus', equipe: 'moi', asso: '' };
 const positions = new Map();
-let fin = null, cle = null, retour = false;
+let fin = null, cle = null;
+history.scrollRestoration = 'manual';
 
 const lireAdresse = () => location.hash.replace(/^#\/?/, '').split('/').map((x) => { try { return decodeURIComponent(x); } catch { return ''; } });
 
@@ -22,7 +23,7 @@ function menus(nom) {
   $('#haut').innerHTML = html`<a href="#/" class="haut__logo"><img src="/app/img/logo.png" width="355" height="238" alt="Jouer et Planter, accueil"></a><nav aria-label="Menu">${MENU_LARGE.map(([id, t]) => html`<a href="#/${id}" ${id === (nom === 'asso' ? 'asso' : actif) && html`aria-current="page"`}>${t}${id === 'agenda' && point(neufs, 'nouveaux')}${id === 'actus' && point(actusNeuves, 'nouvelles')}</a>`)}</nav><a class="btn btn--orange" href="#/don" ${actif === 'don' && html`aria-current="page"`}>${icone('coeur')} Faire un don</a>`;
 }
 
-async function afficher({ garder = false } = {}) {
+async function afficher({ garder = false, retour = false } = {}) {
   const [nom, ...reste] = lireAdresse(), nouvelleCle = [nom, ...reste].join('/');
   if (!garder && cle !== null && cle !== nouvelleCle) positions.set(cle, scrollY);
   let vue;
@@ -43,7 +44,9 @@ async function afficher({ garder = false } = {}) {
   ${(vue.retour || !vue.sansTitre) && nom !== '' && html`<div class="titre">${vue.retour && html`<a class="rond" href="${vue.retour}" aria-label="Retour">${icone('retour')}</a>`}${!vue.sansTitre && html`<h1>${vue.titre}</h1>`}</div>`}${vue.corps}`;
   scrollTo(0, y);
   if (!garder && cle !== null) zone.focus({ preventScroll: true });
-  cle = nouvelleCle; retour = false;
+  cle = nouvelleCle;
+  // Une adresse déjà marquée a déjà été vue : on y revient avec le bouton retour ou avancer.
+  if (!history.state?.vu) history.replaceState({ vu: true }, '');
   fin = vue.apres?.(zone) || null;
   menus(nom); // une nouveauté vient peut être d'être lue
   montrerInstallation(); montrerAlertes();
@@ -59,20 +62,31 @@ function rafraichir() {
 }
 zone.addEventListener('focusout', () => setTimeout(() => { if (enAttente && !occupe() && !$('dialog[open]')) rafraichir(); }, 400));
 
-addEventListener('popstate', () => { retour = true; });
-addEventListener('hashchange', () => { fermerFenetres(); enAttente = false; afficher(); });
+addEventListener('hashchange', (e) => { fermerFenetres(); enAttente = false; afficher({ retour: e.isTrusted && !!history.state?.vu }); });
 document.addEventListener('click', (e) => {
   const lien = e.target.closest('a[href^="#/"]');
-  if (lien) { retour = false; if (lien.getAttribute('href') === location.hash || (lien.getAttribute('href') === '#/' && !location.hash)) { e.preventDefault(); scrollTo({ top: 0, behavior: 'smooth' }); } else sansRetour = true; }
+  if (lien && (lien.getAttribute('href') === location.hash || (lien.getAttribute('href') === '#/' && !location.hash))) { e.preventDefault(); scrollTo({ top: 0, behavior: 'smooth' }); }
   const b = e.target.closest('[data-action]');
   if (b && ACTIONS[b.dataset.action]) { if (b.tagName === 'A') e.preventDefault(); ACTIONS[b.dataset.action](b.dataset, b); }
 });
-// popstate arrive aussi quand on suit un lien : on ne garde la position que pour le vrai bouton retour.
-let sansRetour = false;
-addEventListener('popstate', () => { if (sansRetour) { retour = false; sansRetour = false; } });
 document.addEventListener('submit', (e) => { const f = e.target.closest('[data-envoi]'); if (f && ENVOIS[f.dataset.envoi]) { e.preventDefault(); ENVOIS[f.dataset.envoi](f); } });
 
+/* Juste après une publication, la photo n'est pas encore en ligne : on la cache et on réessaie pendant deux minutes. */
+zone.addEventListener('error', (e) => {
+  const i = e.target, n = Number(i.dataset?.essai || 0);
+  if (i.tagName !== 'IMG' || !i.src.includes('/donnees/photos/')) return;
+  i.hidden = true; i.dataset.essai = n + 1;
+  if (n < 24) setTimeout(() => { if (i.isConnected) { i.loading = 'eager'; i.src = i.src; } }, 5000);
+}, true);
+zone.addEventListener('load', (e) => { if (e.target.dataset?.essai) e.target.hidden = false; }, true);
+
 /* ---------- Mode hors connexion et mises à jour ---------- */
+let verifieLe = Date.now();
+/** Une appli installée reste ouverte des jours : on cherche une nouvelle version au plus toutes les heures. */
+async function chercherVersion() {
+  if (Date.now() - verifieLe < 3600000) return;
+  verifieLe = Date.now(); try { await (await navigator.serviceWorker?.getRegistration('/app/'))?.update(); } catch { /* plus tard */ }
+}
 async function installerHorsConnexion() {
   if (!('serviceWorker' in navigator)) return;
   try {
@@ -95,10 +109,10 @@ async function demarrer() {
   await Promise.race([lireLien(), new Promise((r) => setTimeout(r, 1200))]);
   await afficher();
   surContenu(rafraichir); surMoi(rafraichir); surLien(rafraichir);
-  const relire = () => { if (document.visibilityState === 'visible') { charger().catch(() => {}); lireLien(); } };
+  const relire = () => { if (document.visibilityState === 'visible') { charger().catch(() => {}); lireLien(); chercherVersion(); } };
   document.addEventListener('visibilitychange', relire);
   addEventListener('online', () => { charger({ force: true }).catch(() => {}); lireLien(); });
   addEventListener('offline', () => charger({ force: true }).catch(() => {}));
-  await installerHorsConnexion(); montrerAlertes();
+  await installerHorsConnexion(); await entretenirAlertes(); montrerAlertes();
 }
 demarrer();

@@ -4,6 +4,7 @@ import { donnees, installer, lireEnLigne } from './donnees.js';
 import { BESOINS, TYPES, adressePartage } from './vues.js';
 import { chargerLeaflet, fondDeCarte, pointCarte } from './carte.js';
 import { stand } from './actions.js';
+import { changer } from './moi.js';
 import { abonnementActuel, abonner, etatAlertes, lireLien } from './lien.js';
 
 const API = '/api/admin/';
@@ -76,7 +77,7 @@ function brancherPhoto(form, etat) {
 /** Les noms officiels ont des tirets, pas les textes de l'association. */
 const sansTiret = (t) => t.replace(/-/g, ' ').replace(/'/g, '’');
 /** Recherche de commune (service public geo.api.gouv.fr) et point déplaçable sur une petite carte. */
-function brancherLieu(form, etat, nom, surChoix) {
+function brancherLieu(form, etat, nom) {
   const bloc = $('.champ-lieu', form), champNom = form.elements[nom], liste = $('.propositions', bloc), zone = $('.mini-carte', bloc), info = $('[data-position]', bloc);
   let carte = null, marqueur = null, L = null, tour = 0, minuterie;
   const dire = () => { info.textContent = etat.lat === undefined ? 'Choisis la commune dans la liste, ou touche la carte pour placer le point.' : 'Touche la carte pour déplacer le point.'; };
@@ -101,7 +102,7 @@ function brancherLieu(form, etat, nom, surChoix) {
       } catch { fermer(); }
     }, 250);
   });
-  liste.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; tour++; champNom.value = b.dataset.nom; etat.nomPlace = b.dataset.nom; placer(Number(b.dataset.lat), Number(b.dataset.lng), 12); fermer(); surChoix?.(b.dataset.nom); });
+  liste.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; tour++; champNom.value = b.dataset.nom; etat.nomPlace = b.dataset.nom; placer(Number(b.dataset.lat), Number(b.dataset.lng), 12); fermer(); form.dispatchEvent(new Event('input')); });
   bloc.addEventListener('keydown', (e) => { if (e.key === 'Escape') fermer(); });
   bloc.addEventListener('focusout', () => setTimeout(() => { if (!bloc.contains(document.activeElement)) fermer(); }, 200));
   if (etat.lat !== undefined) etat.nomPlace = champNom.value;
@@ -137,7 +138,7 @@ function ecranConnexion() {
         $('form', z).addEventListener('submit', async (e) => {
           e.preventDefault(); const f = new FormData(e.target), b = $('button', e.target), r = $('.retour', e.target);
           b.disabled = true; r.textContent = '';
-          try { session = { configure: true, ...(await demander({ action: 'connexion', nom: f.get('nom'), motDePasse: f.get('motDePasse') })) }; aller(''); } catch (err) { r.textContent = err.message; b.disabled = false; }
+          try { session = { configure: true, ...(await demander({ action: 'connexion', nom: f.get('nom'), motDePasse: f.get('motDePasse') })) }; dispatchEvent(new HashChangeEvent('hashchange')); } catch (err) { r.textContent = err.message; b.disabled = false; }
         });
       };
       demander().then((s) => { session = s; if (parti) return; if (s.connecte) dispatchEvent(new HashChangeEvent('hashchange')); else montrer(); }).catch((e) => { if (!parti) z.innerHTML = html`<div class="vide"><h2>Espace équipe injoignable</h2><p>${e.message}</p></div>`; });
@@ -156,7 +157,7 @@ const estMail = (c) => c.includes('@');
 /** 06 12 34 56 78 devient 33612345678, le format attendu par WhatsApp. */
 const international = (c) => { const n = c.replace(/\D/g, ''); return c.trim().startsWith('+') ? n : n.startsWith('00') ? n.slice(2) : n.startsWith('0') ? `33${n.slice(1)}` : n; };
 const joindre = (c, sujet) => c && (estMail(c)
-  ? html`<a class="btn btn--petit btn--vert" href="mailto:${c}?subject=${encodeURIComponent(sujet)}">${icone('email')} Répondre</a>`
+  ? html`<a class="btn btn--petit btn--vert" href="mailto:${encodeURIComponent(c).replace('%40', '@')}?subject=${encodeURIComponent(sujet)}">${icone('email')} Répondre</a>`
   : html`<a class="btn btn--petit btn--vert" href="tel:${c.replace(/[^\d+]/g, '')}">${icone('telephone')} Appeler</a><a class="btn btn--petit btn--clair" href="https://wa.me/${international(c)}" ${brut('target="_blank" rel="noopener"')}>${icone('message')} WhatsApp</a><a class="btn btn--petit btn--clair" href="sms:${c.replace(/[^\d+]/g, '')}">SMS</a>`);
 const leJour = (iso) => dateSimple(new Date(iso).toLocaleDateString('sv'));
 const chargement = html`<p role="status">Chargement…</p>`;
@@ -179,7 +180,7 @@ function tableau() {
         z.hidden = !['possible', 'active'].includes(possible); b.setAttribute('aria-pressed', String(boite.alerteEquipe));
         b.onclick = async () => {
           b.disabled = true;
-          try { const a = await abonner(); if (!a) message('Autorise les notifications pour être prévenu.'); else { await lireBoite({ action: 'alerte-equipe', abonnement: a.toJSON(), actif: !boite.alerteEquipe }); b.setAttribute('aria-pressed', String(boite.alerteEquipe)); message(boite.alerteEquipe ? 'Tu seras prévenu à chaque inscription et à chaque demande.' : 'Tu ne seras plus prévenu.'); } } catch (e) { message(e.message); }
+          try { const a = await abonner(); if (!a) message('Autorise les notifications pour être prévenu.'); else { await lireBoite({ action: 'alerte-equipe', abonnement: a.toJSON(), actif: !boite.alerteEquipe }); changer((m) => { m.alertesEquipe = boite.alerteEquipe; }, { silencieux: true }); b.setAttribute('aria-pressed', String(boite.alerteEquipe)); message(boite.alerteEquipe ? 'Tu seras prévenu à chaque inscription et à chaque demande.' : 'Tu ne seras plus prévenu.'); } } catch (e) { message(e.message); }
           b.disabled = false;
         };
       };
@@ -206,7 +207,7 @@ function avecBoite(titre, dessiner, brancher) {
     titre, retour: '#/equipe', corps: html`<div class="page etroit" id="zone">${boite ? dessiner() : chargement}</div>`,
     apres(el) {
       let parti = false; const z = $('#zone', el), refaire = () => { if (!parti) z.innerHTML = html`${boite.actif ? dessiner() : inactif}`; };
-      z.addEventListener('click', (e) => brancher(e, async (corps) => { try { await lireBoite(corps); refaire(); } catch (err) { message(err.message); } }));
+      z.addEventListener('click', (e) => brancher(e, async (corps) => { try { await lireBoite(corps); } catch (err) { message(err.message); } if (boite) refaire(); }));
       lireBoite().then(refaire).catch((e) => { if (!parti && !boite) z.innerHTML = html`<p>${e.message}</p>`; });
       return () => { parti = true; };
     },
@@ -244,7 +245,7 @@ function inscrits(id) {
     if (x.target.closest('[data-liste]')) copier(l().map((y) => [y.nom, y.personnes > 1 && `à ${y.personnes}`, y.aide && 'coup de main', y.trajet === 'propose' && `${pluriel(y.places, 'place', 'places')} depuis ${y.commune}`, y.trajet === 'cherche' && `cherche une place depuis ${y.commune}`, y.contact].filter(Boolean).join(', ')).join('\n'), 'Liste copiée.');
     if (x.target.closest('[data-tous]')) {
       const mails = l().map((y) => y.contact).filter((c) => c && estMail(c)), tels = l().map((y) => y.contact).filter((c) => c && !estMail(c));
-      fenetre('Écrire aux inscrits', html`<p>Pour une information urgente, modifie l’événement et coche « Prévenir » : toutes les personnes inscrites qui ont activé les alertes la reçoivent.</p><div class="pile">${mails.length > 0 && html`<a class="btn btn--vert" href="mailto:?bcc=${mails.join(',')}&subject=${encodeURIComponent(e.titre)}">${icone('email')} Email à ${pluriel(mails.length, 'personne', 'personnes')}</a>`}${tels.length > 0 && html`<button type="button" class="btn btn--clair" data-tels>${icone('copier')} Copier ${pluriel(tels.length, 'numéro', 'numéros')}</button>`}${!mails.length && !tels.length && html`<p>Personne n’a laissé de contact.</p>`}</div>`, { apres: (d) => { const b = $('[data-tels]', d); if (b) b.onclick = () => copier(tels.join(', '), 'Numéros copiés.'); } });
+      fenetre('Écrire aux inscrits', html`<p>Pour une information urgente, modifie l’événement et coche « Prévenir » : toutes les personnes inscrites qui ont activé les alertes la reçoivent.</p><div class="pile">${mails.length > 0 && html`<a class="btn btn--vert" href="mailto:?bcc=${mails.map((m) => encodeURIComponent(m).replace('%40', '@')).join(',')}&subject=${encodeURIComponent(e.titre)}">${icone('email')} Email à ${pluriel(mails.length, 'personne', 'personnes')}</a>`}${tels.length > 0 && html`<button type="button" class="btn btn--clair" data-tels>${icone('copier')} Copier ${pluriel(tels.length, 'numéro', 'numéros')}</button>`}${!mails.length && !tels.length && html`<p>Personne n’a laissé de contact.</p>`}</div>`, { apres: (d) => { const b = $('[data-tels]', d); if (b) b.onclick = () => copier(tels.join(', '), 'Numéros copiés.'); } });
     }
   });
 }
@@ -291,7 +292,7 @@ function edition(type, id, copieDe) {
     titre: nouveau ? un : `Modifier ${le}`, retour: nouveau ? '#/equipe' : `#/equipe/liste/${type}`,
     corps: html`<div class="page etroit">${brouillon && html`<p class="annonce">${icone('crayon')}<span>Ton brouillon a été retrouvé.</span><button type="button" class="lien" id="jeter">Repartir de zéro</button></p>`}
   <form class="formulaire" novalidate>${FORMULAIRES[type](e, d)}<p class="retour retour--erreur" role="alert"></p><button class="btn btn--vert btn--gros">${nouveau ? 'Publier' : 'Enregistrer et publier'}</button></form>
-  ${!nouveau && html`<div class="boutons">${type === 'evenement' && html`<a class="btn btn--clair" href="#/equipe/evenement/nouveau/${id}">${icone('copier')} Dupliquer</a>`}<button type="button" class="btn btn--clair" id="supprimer">${icone('poubelle')} Supprimer</button></div>`}</div>`,
+  ${!nouveau && html`<div class="boutons">${type === 'evenement' && boite?.actif && html`<a class="btn btn--clair" href="#/equipe/inscrits/${id}">${icone('gens')} Voir les inscrits</a>`}${type === 'evenement' && html`<a class="btn btn--clair" href="#/equipe/evenement/nouveau/${id}">${icone('copier')} Dupliquer</a>`}<button type="button" class="btn btn--clair" id="supprimer">${icone('poubelle')} Supprimer</button></div>`}</div>`,
     apres(el) {
       const form = $('form', el), etat = { lat: e.lat, lng: e.lng, image: null }, retour = $('.retour', form), envoyer = $('button:not([type])', form);
       if (type === 'evenement' || type === 'actu') etat.photo = e.photo || '';

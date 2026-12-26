@@ -1,6 +1,6 @@
 // Ce que la personne garde sur son téléphone : ses événements et ses coordonnées, pour ne pas les réécrire.
 const CLE = 'jp:moi';
-const VIDE = () => ({ nom: '', contact: '', commune: '', jeton: '', evenements: {}, vus: null });
+const VIDE = () => ({ nom: '', contact: '', commune: '', jeton: '', evenements: {}, vus: null, alertes: false, alertesEquipe: false, alertesLe: '' });
 
 function lire() {
   try {
@@ -24,7 +24,7 @@ export function changer(f, { silencieux = false } = {}) {
   if (!silencieux) abonnes.forEach((g) => g(etat));
   return ok;
 }
-export function toutEffacer() { changer((m) => { const vus = m.vus; Object.assign(m, VIDE(), { vus }); }); }
+export function toutEffacer() { changer((m) => { const { vus, alertes, alertesEquipe } = m; Object.assign(m, VIDE(), { vus, alertes, alertesEquipe }); }); }
 
 // Un autre onglet a changé quelque chose
 addEventListener('storage', (e) => { if (e.key === CLE) { etat = lire(); abonnes.forEach((g) => g(etat)); } });

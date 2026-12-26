@@ -2,7 +2,7 @@
 import { $, $$, chargerScript, confirmer, copier, dateLongue, fenetre, fermerFenetres, finDe, heure, html, icone, lieuComplet, message, partager } from './noyau.js';
 import { donnees, evenement, actu } from './donnees.js';
 import { changer, garderReponse, moi, monJeton, oublier, reponse, toutEffacer } from './moi.js';
-import { activerAlertes, arreterAlertes, direct, envoyer, etatAlertes, iOS, installee, suivreMesEvenements } from './lien.js';
+import { activerAlertes, arreterAlertes, assurerLien, direct, envoyer, etatAlertes, iOS, installee, suivreMesEvenements } from './lien.js';
 import { AGENDA_ICS, BREVO, EMAIL, HELLOASSO, SITE, WHATSAPP } from './config.js';
 import { adressePartage, canaux, coordonnees, formulaire } from './vues.js';
 
@@ -78,7 +78,7 @@ function formulaireVenir(e) {
   <label>Pour venir<select name="trajet">${Object.entries(TRAJETS).map(([k, v]) => html`<option value="${k}" ${k === r.trajet && html`selected`}>${v}</option>`)}</select></label>
   <div data-trajet class="deux" hidden><label data-places>Places libres<input name="places" type="number" inputmode="numeric" min="1" max="60" value="${r.places || 1}"></label><label>Départ de<input name="commune" maxlength="100" value="${r.commune || moi().commune}" placeholder="ta commune"></label></div>
   <label data-contact hidden>Ton téléphone ou ton email<input name="contact" autocomplete="email" maxlength="120" value="${moi().contact}"></label>
-  <p class="retour retour--erreur" role="alert"></p><button class="btn btn--vert btn--gros">${reponse(e.id) ? 'Enregistrer' : 'Je confirme'}</button><p class="note">Seule l’équipe voit ces informations. Elles sont effacées deux mois après l’événement.</p></form>`, {
+  <p class="retour retour--erreur" role="alert"></p><button class="btn btn--vert btn--gros">${reponse(e.id) && !reponse(e.id).local ? 'Enregistrer' : 'Je confirme'}</button><p class="note">Seule l’équipe voit ces informations. Elles sont effacées deux mois après l’événement.</p></form>`, {
     apres: (d) => {
       const form = $('form', d), n = $('output', d), c = form.elements, retour = $('.retour', d), b = $('button:not([type])', d);
       let personnes = r.personnes;
@@ -97,7 +97,7 @@ function formulaireVenir(e) {
         try {
           await envoyer({ action: 'inscrire', evenement: e.id, jeton: monJeton(), ...v, contact: v.aide || v.trajet !== 'seul' ? v.contact : '' });
           changer((m) => { m.nom = v.nom; if (v.contact) m.contact = v.contact; if (v.commune) m.commune = v.commune; }, { silencieux: true });
-          const premier = !reponse(e.id);
+          const premier = !reponse(e.id) || reponse(e.id).local;
           d.close(); garderReponse(e, { personnes: v.personnes, aide: v.aide, trajet: v.trajet, places: v.places, commune: v.commune });
           await suivreMesEvenements(); if (premier) confirmation(e); else message('C’est modifié.');
         } catch (err) { retour.textContent = err.message; b.disabled = false; }
@@ -114,15 +114,16 @@ async function confirmation(e) {
 
 export const ACTIONS = {
   saut: () => $('#contenu').focus(),
-  venir({ id }) {
+  async venir({ id }) {
     const e = evenement(id); if (!e) return;
+    if (!(await assurerLien())) { message('Pas de connexion. Réessaie quand tu as du réseau.'); return; }
     if (direct()) return formulaireVenir(e);
     if (reponse(id)) { location.hash = `#/evenement/${id}`; return; }
-    if (garderReponse(e, { personnes: 1, aide: false, trajet: 'seul' })) message('C’est noté dans tes événements !'); else message('Ton navigateur refuse d’enregistrer sur ce téléphone (navigation privée ?).');
+    if (garderReponse(e, { personnes: 1, aide: false, trajet: 'seul', local: true })) message('C’est noté dans tes événements !'); else message('Ton navigateur refuse d’enregistrer sur ce téléphone (navigation privée ?).');
   },
   async 'ne-plus-venir'({ id }) {
     if (!(await confirmer('Tu ne viens plus ?', direct() ? 'L’équipe verra que ta place est libre.' : 'L’événement sera retiré de ta liste.', 'Je ne viens plus'))) return;
-    try { if (direct()) await envoyer({ action: 'desinscrire', evenement: id, jeton: monJeton() }); oublier(id); await suivreMesEvenements(); message('C’est noté, à une prochaine fois.'); } catch (e) { message(e.message); }
+    try { if (!(await assurerLien())) throw new Error('Pas de connexion. Réessaie quand tu as du réseau.'); if (direct()) await envoyer({ action: 'desinscrire', evenement: id, jeton: monJeton() }); oublier(id); await suivreMesEvenements(); message('C’est noté, à une prochaine fois.'); } catch (e) { message(e.message); }
   },
   oublier({ id }) { oublier(id); location.hash = '#/moi'; },
   prevenir() { fenetre('Être prévenu', html`<p>Choisis comment recevoir les nouvelles dates.</p>${canaux()}`, { apres: montrerAlertes }); montrerAlertes(); },
@@ -155,7 +156,7 @@ export const ACTIONS = {
   'proposer-aide': () => proposer('', 'Prêter ou donner'),
   async effacer() {
     if (!(await confirmer('Effacer mes informations ?', 'Ton nom, tes coordonnées et ta liste d’événements seront effacés de ce téléphone. Pour annuler une inscription, touche plutôt « Je ne viens plus » sur l’événement.', 'Effacer'))) return;
-    toutEffacer(); message('C’est effacé.');
+    toutEffacer(); await suivreMesEvenements(); message('C’est effacé.');
   },
   async installer() { if (invite) { const i = invite; invite = null; i.prompt(); return; } fenetre('Installer l’appli', etapes()); },
 };
@@ -174,6 +175,7 @@ export const ENVOIS = {
     retour.textContent = '';
     const manque = $$('[required]', form).find((x) => !x.value.trim());
     if (manque) { retour.textContent = `Il manque « ${nomChamp(manque)} ».`; manque.focus(); return; }
+    b.disabled = true; await assurerLien(); b.disabled = false;
     if (!direct()) return ecrire(SUJETS[type], `Bonjour,\n\n${Object.entries(LIBELLES).filter(([k]) => d[k]?.length).map(([k, n]) => `${n} : ${Array.isArray(d[k]) ? d[k].join(', ') : d[k]}`).join('\n')}${d.mot ? `\n\n${d.mot}` : ''}`);
     b.disabled = true;
     try {

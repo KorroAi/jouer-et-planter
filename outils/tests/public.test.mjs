@@ -93,7 +93,7 @@ test('supprimer un événement efface ses inscriptions', async () => {
   assert.deepEqual((await pub()).comptes, {}); assert.ok(![...s.mem.m.keys()].some((k) => k.endsWith('inscrits:demain')));
 });
 test('trop d’envois : freiné ; mémoire en panne ou absente : message clair', async () => {
-  let r; for (let i = 0; i < 40; i++) r = await pub({ action: 'desinscrire', evenement: 'plus-tard', jeton: 'jeton-lina-0000001' }, { 'x-forwarded-for': '1.2.3.4' });
+  let r; for (let i = 0; i < 110; i++) r = await pub({ action: 'desinscrire', evenement: 'plus-tard', jeton: 'jeton-lina-0000001' }, { 'x-forwarded-for': '1.2.3.4' });
   assert.equal(r.code, 429);
   s.mem.panne = true; r = await inscrire({ evenement: 'plus-tard' }); assert.equal(r.code, 502); assert.match(r.erreur, /Réessaie/); s.mem.panne = false;
   delete process.env.KV_REST_API_URL; assert.deepEqual(await pub(), { code: 200, actif: false, comptes: {} }); assert.equal((await inscrire()).code, 503); assert.equal((await admin({ action: 'boite' })).actif, false); assert.equal((await rappels()).rappels, 0);

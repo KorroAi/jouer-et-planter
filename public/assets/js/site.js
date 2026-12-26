@@ -87,7 +87,14 @@ var jpContenu = document.querySelector('.jp2-compteur, .jp2-section--carte, #haW
     // Compteurs (accueil et nos actions) : même ordre que dans l'appli
     document.querySelectorAll('.jp2-compteurs').forEach(function (groupe) {
       groupe.querySelectorAll('b[data-cible]').forEach(function (b, i) {
-        var c = d.chiffres[i]; if (!c || +b.getAttribute('data-cible') === c.nombre) return;
+        var c = d.chiffres[i], bloc = b.closest('.jp2-compteur'); if (!c) return;
+        // Sur l'accueil, les mots autour du chiffre se règlent aussi depuis l'appli (la page Nos actions garde les siens).
+        if (location.pathname === '/' && bloc) {
+          bloc.querySelector('.jp2-compteur__texte').textContent = c.texte;
+          while (b.previousSibling) b.previousSibling.remove();
+          if (c.prefixe) b.before(c.prefixe + ' ');
+        }
+        if (+b.getAttribute('data-cible') === c.nombre) return;
         b.setAttribute('data-cible', c.nombre); b.textContent = c.nombre;
       });
     });
@@ -201,7 +208,11 @@ window.addEventListener('load', function () { jpContenu.then(function (publie) {
           iconSize: [20, 20], iconAnchor: [10 - d[0], 10 - d[1]], popupAnchor: [d[0], d[1] - 10]
         });
         var m = L.marker([lieu.lat, lieu.lng], { icon: icone, title: lieu.nom }).addTo(carte)
-          .bindPopup('<b>' + lieu.nom + '</b><br>' + (cat.nom ? cat.nom + ' (' + cat.texte + ')' : cat.texte));
+          .bindPopup(function () {
+            var bulle = document.createElement('div'), nom = document.createElement('b');
+            nom.textContent = lieu.nom; bulle.appendChild(nom); bulle.appendChild(document.createElement('br'));
+            bulle.appendChild(document.createTextNode(cat.nom ? cat.nom + ' (' + cat.texte + ')' : cat.texte)); return bulle;
+          });
         marqueurs.push(m);
       });
       points.push([lieu.lat, lieu.lng]);

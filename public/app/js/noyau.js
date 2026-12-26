@@ -33,7 +33,8 @@ export const moisCourt = (m) => F.court.format(enDate(m)).replace('.', '');
 export const jourCourt = (m) => F.jour.format(enDate(m)).replace('.', '');
 export const heure = (m) => `${Number(m.slice(11, 13))}\u00a0h${m.slice(14, 16) === '00' ? '' : '\u00a0' + m.slice(14, 16)}`;
 export const finDe = (e) => { if (e.fin) return e.fin; const d = enDate(e.debut); d.setHours(d.getHours() + 2); return enMoment(d); };
-export const passe = (e) => enDate(finDe(e)) < new Date();
+/** Sans heure de fin, un événement dure jusqu'au soir (même règle que le site et le serveur). */
+export const passe = (e) => enDate(e.fin || `${e.debut.slice(0, 10)}T23:59`) < new Date();
 export const horaire = (e) => {
   if (!e.fin) return `${dateLongue(e.debut)} à ${heure(e.debut)}`;
   if (e.fin.slice(0, 10) === e.debut.slice(0, 10)) return `${dateLongue(e.debut)}, de ${heure(e.debut)} à ${heure(e.fin)}`;
@@ -46,7 +47,6 @@ export const dansCombien = (e) => {
   const n = jours(e.debut);
   return n === 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : n < 14 ? `Dans ${n} jours` : n < 60 ? `Dans ${Math.round(n / 7)} semaines` : `Dans ${Math.round(n / 30)} mois`;
 };
-export const joursDepuis = (m) => -jours(m);
 export const nombre = (n) => new Intl.NumberFormat('fr-FR').format(n);
 export const pluriel = (n, un, plusieurs) => `${nombre(n)} ${n > 1 ? plusieurs : un}`;
 export const lieuComplet = (e) => [e.lieu, e.commune].filter(Boolean).join(', ');

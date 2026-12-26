@@ -17,6 +17,9 @@ export async function redis(...commandes) {
   return (await r.json()).map((x) => { if (x.error) throw new Error(`mémoire : ${x.error}`); return x.result; });
 }
 
+/** Les inscriptions s'effacent toutes seules deux mois après l'événement. */
+export const expiration = (e) => Math.floor(Date.parse(`${(e.fin || e.debut)}:00Z`) / 1000) + 60 * 86400;
+
 /** HGETALL rend une liste [champ, valeur, champ, valeur…]. */
 export function enObjets(liste) {
   const l = [];

@@ -1,7 +1,7 @@
 // Les écrans de l'appli. Chaque vue rend { titre, corps, classe?, retour?, apres? }.
 import { $, aujourdhui, brut, dansCombien, dateSimple, enDate, enrichir, heure, horaire, html, icone, jourCourt, lieuComplet, moisAnnee, moisCourt, nombre, passe, pastille, pluriel } from './noyau.js';
 import { actu, charger, donnees, evenement, lieux } from './donnees.js';
-import { estNouveau, marquerVu, mesEvenements, moi, reponse, vuChangement } from './moi.js';
+import { estNouveau, marquerVu, mesEvenements, moi, reponse as reponseGardee, vuChangement } from './moi.js';
 import { combien, direct } from './lien.js';
 import { AGENDA_ICS, EMAIL, HELLOASSO, SITE, WHATSAPP } from './config.js';
 
@@ -10,6 +10,8 @@ export const TYPES = {
   plantation: { nom: 'Plantation', couleur: '#4e9b24' }, rencontre: { nom: 'Rencontre', couleur: '#2b2f9e' }, autre: { nom: 'Événement', couleur: '#4fc3f7' },
 };
 export const BESOINS = { materiel: 'Matériel', temps: 'Coup de main', transport: 'Transport', autre: 'Autre' };
+/** Une réponse notée seulement sur ce téléphone est à confirmer dès que l'équipe reçoit les inscriptions. */
+const reponse = (id) => { const r = reponseGardee(id); return r?.local && direct() ? null : r; };
 const externe = brut('target="_blank" rel="noopener"');
 
 /* ---------- Morceaux réutilisés ---------- */
@@ -58,7 +60,7 @@ const geste = (titre, texte, lien, action) => html`<li>${lien ? html`<a href="${
 
 /* ---------- Accueil ---------- */
 function accueil() {
-  const d = donnees(), { avenir } = tri(d), e = avenir.find((x) => x.statut !== 'annule'), c = collecteEnCours(d), ouverts = d.besoins.filter((b) => !b.trouve);
+  const d = donnees(), avenir = tri(d).avenir.filter((x) => x.statut !== 'annule'), [e] = avenir, c = collecteEnCours(d), ouverts = d.besoins.filter((b) => !b.trouve);
   const annonce = d.annonce && html`<span>${d.annonce.texte}</span>`, slogan = 'Jouer pour s’unir, planter pour demain.';
   return {
     titre: 'Accueil', classe: 'accueil', corps: html`
@@ -90,7 +92,7 @@ function agenda() {
 }
 
 function ficheEvenement(id) {
-  const d = donnees(), e = evenement(id), r = reponse(id);
+  const d = donnees(), e = evenement(id), r = e ? reponse(id) : reponseGardee(id);
   if (!e) {
     if (!r?.copie) return introuvable('Événement introuvable');
     return { titre: r.copie.titre, retour: '#/moi', corps: vide('Cet événement a été retiré', `${horaire(r.copie)}. Il n’est plus dans l’agenda de l’association.`, html`<button type="button" class="btn btn--clair" data-action="oublier" data-id="${id}">Retirer de mes événements</button>`) };

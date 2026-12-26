@@ -195,7 +195,7 @@ export const JETON = /^[\w-]{16,64}$/;
 function contact(v, obligatoire) {
   v = texte(v, 'téléphone ou email', 120, obligatoire);
   if (!v) return v;
-  if (/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/.test(v)) return v.toLowerCase();
+  if (/^[^\s@<>"',;?&]+@[^\s@<>"',;?&]+\.[^\s@<>"',;?&]{2,}$/.test(v)) return v.toLowerCase();
   if (/^\+?[\d .()-]{9,22}$/.test(v) && v.replace(/\D/g, '').length >= 9) return v;
   return refuser('Écris un numéro de téléphone ou une adresse email valide.');
 }

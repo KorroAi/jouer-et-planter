@@ -8,10 +8,10 @@ import { IDENTIFIANT, collection, lirePhoto, lireReglages, slug } from './_lib/r
 import { ConflitGitHub, lireFichier, publier, tete } from './_lib/github.mjs';
 import { calendrier, pagePartage } from './_lib/rendu.mjs';
 import { Refus, lireCorps, repondre, verifierOrigine } from './_lib/http.mjs';
-import { cle, enObjets, memoireActive, redis } from './_lib/memoire.mjs';
+import { cle, enObjets, expiration, memoireActive, redis } from './_lib/memoire.mjs';
 import { abonnementValide, idAbonnement, prevenir } from './_lib/alertes.mjs';
-import { aParis, enClair } from './_lib/contenu.mjs';
-import { recompter } from './public.mjs';
+import { aParis, enClair, finie } from './_lib/contenu.mjs';
+import { freiner, recompter } from './public.mjs';
 import { creerCookie, effacerCookie, lireSession, manques, motDePasseCorrect } from './_lib/session.mjs';
 
 const FICHIER = 'public/donnees/app.json';
@@ -117,6 +117,7 @@ async function annoncer(corps, { id, donnees }) {
     if (corps.type === 'besoin') return await prevenir('alertes', { titre: `On cherche : ${e.titre}`, texte: e.texte || e.commune || 'Tu peux aider ?', lien: '/app/#/aider' });
     if (corps.type !== 'evenement') return 0;
     const texte = `${enClair(e.debut)}, ${[e.lieu, e.commune].filter(Boolean).join(', ')}`;
+    if (finie(e)) return 0; // une date passée ajoutée après coup ne dérange personne
     if (!corps.id) return await prevenir('alertes', { titre: e.titre, texte, lien });
     return await prevenir('alertes', { titre: e.statut === 'annule' ? `Annulé : ${e.titre}` : `Du nouveau : ${e.titre}`, texte, lien }, (a) => a.evenements?.includes(id));
   } catch (err) { console.error(err); return 0; } // la publication, elle, a bien marché
@@ -143,12 +144,13 @@ async function boite(corps) {
     if (!t) throw new Refus(400, 'Écris le message à envoyer.');
     return { prevenus: await prevenir('alertes', { titre: 'Jouer et Planter', texte: t, lien: '/app/' }) };
   }
-  const [demandes, comptes, abonnes, moi] = await redis(['HGETALL', cle('demandes')], ['HKEYS', cle('comptes')], ['HLEN', cle('alertes')], ['HEXISTS', cle('equipe'), idAbonnement(corps.endpoint || corps.abonnement?.endpoint || '')]);
+  const [demandes, cles, abonnes, moi] = await redis(['HGETALL', cle('demandes')], ['HKEYS', cle('comptes')], ['HLEN', cle('alertes')], ['HEXISTS', cle('equipe'), idAbonnement(corps.endpoint || corps.abonnement?.endpoint || '')]);
+  const comptes = cles || [];
   // Les demandes de plus d'un an s'effacent toutes seules.
   const limite = new Date(Date.now() - 365 * 864e5).toISOString(), toutes = enObjets(demandes).map(([id, d]) => ({ id, ...d })), vieilles = toutes.filter((d) => d.le < limite);
   if (vieilles.length) await redis(['HDEL', cle('demandes'), ...vieilles.map((d) => d.id)]);
   const listes = comptes.length ? await redis(...comptes.map((id) => ['HGETALL', cle(`inscrits:${id}`)])) : [];
-  const expirees = comptes.filter((_, i) => !listes[i].length);
+  const expirees = comptes.filter((_, i) => !listes[i]?.length);
   if (expirees.length) await redis(['HDEL', cle('comptes'), ...expirees]);
   return {
     actif: true, abonnes, alerteEquipe: moi === 1,
@@ -173,6 +175,7 @@ async function traiter(req, securise) {
     const nom = String(corps.nom || '').replace(/[^\p{L}\p{N} '’.]/gu, '').trim().slice(0, 40);
     if (!nom) throw new Refus(400, 'Écris ton prénom.');
     await pause(700); // freine les essais en série
+    if (memoireActive()) await freiner(req, 'connexion:', 20).catch((e) => { if (e instanceof Refus) throw e; console.error(e); });
     if (!motDePasseCorrect(corps.motDePasse)) throw new Refus(401, 'Mot de passe incorrect.');
     return { cookie: creerCookie(nom, securise), connecte: true, nom, donnees: (await lireDonnees()).donnees };
   }
@@ -183,6 +186,8 @@ async function traiter(req, securise) {
     if (corps.id !== undefined && corps.id !== null && !IDENTIFIANT.test(corps.id)) throw new Refus(400, 'Identifiant invalide.');
     const image = corps.photo ? { ...lirePhoto(corps.photo), jeton: randomBytes(4).toString('hex') } : null;
     const r = await modifier(session.nom, (d) => enregistrer(d, corps, image));
+    // Date reportée : les inscriptions déjà reçues restent jusqu'à deux mois après la nouvelle date.
+    if (corps.type === 'evenement' && corps.id && memoireActive()) await redis(['EXPIREAT', cle(`inscrits:${r.id}`), expiration(r.donnees.evenements.find((e) => e.id === r.id))]).catch(console.error);
     return corps.prevenir === true && memoireActive() ? { ...r, prevenus: await annoncer(corps, r) } : r;
   }
   if (corps.action === 'supprimer') {
