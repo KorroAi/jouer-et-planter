@@ -24,7 +24,7 @@ main:focus { outline: none; }
 .saut { position: fixed; top: -80px; left: 12px; z-index: 60; background: #fff; padding: 12px 18px; border-radius: 12px; }
 .saut:focus { top: 12px; }
 .ic { width: 1.35em; height: 1.35em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.attente { min-height: 70vh; display: grid; place-content: center; font: 600 1.2rem var(--titre); color: var(--vert); }
+.attente { min-height: 70vh; display: grid; gap: 16px; padding: 18px; text-align: center; justify-items: center; align-content: center; font: 600 1.2rem var(--titre); color: var(--vert); }
 
 /* ---------- Menus ---------- */
 .haut { display: none; }

@@ -10,7 +10,7 @@ export async function chargerLeaflet() {
 const poserFranceQuandPret = (L, c) => c.whenReady(() => poserFrance(L, c));
 export function fondDeCarte(L, zone, options = {}) {
   const c = L.map(zone, { scrollWheelZoom: false, zoomControl: false, minZoom: 5, ...options });
-  L.control.zoom({ position: 'bottomleft', zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(c);
+  L.control.zoom({ zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(c);
   c.attributionControl.setPrefix(false);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { minZoom: 10, maxZoom: 18, attribution: 'IGN, INSEE, &copy; contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(c);
   poserFranceQuandPret(L, c);
@@ -47,12 +47,12 @@ export function ouvrirCarte(el, d) {
       m._pointNom = () => { const p = carte.latLngToContainerPoint(m.getLatLng()); return { x: p.x, y: p.y }; };
       marqueurs.set(x.id, m);
     }
-    if (l.length && !cadre) { carte.fitBounds(l.map((x) => [x.lat, x.lng]), { padding: [38, 38], maxZoom: 11, animate: false }); cadre = true; carte.options.zoomSnap = 1; }
+    if (l.length && !cadre) { carte.fitBounds(l.map((x) => [x.lat, x.lng]), { paddingTopLeft: [66, 38], paddingBottomRight: [30, 38], maxZoom: 11, animate: false }); cadre = true; carte.options.zoomSnap = 1; }
     nommer();
   }
   /** Les noms des villages, quand il y a la place. */
   function nommer() {
-    const l = [...marqueurs.values()], w = zone.clientWidth, cotes = placerNoms(l.map((m) => ({ ...m._pointNom(), nom: m.options.title, w })), { taille: 14, rayon: 14 });
+    const l = [...marqueurs.values()], w = zone.clientWidth, cotes = placerNoms(l.map((m) => ({ ...m._pointNom(), nom: m.options.title, w })), { taille: 14, rayon: 14, reserves: [[0, 0, 60, 106]] });
     l.forEach((m, i) => { const n = m.getElement()?.querySelector('.nom'); if (n) n.className = `nom ${cotes[i] ? `nom--${cotes[i]}` : ''}`; });
   }
 

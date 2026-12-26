@@ -242,3 +242,11 @@ test('une nouvelle version se propose puis remplace l’ancienne', async () => {
   assert.ok((await p.evaluate(() => caches.keys())).some((k) => k.includes('essai'))); assert.equal((await p.evaluate(() => caches.keys())).filter((k) => /coquille|appli/.test(k)).length, 1);
   assert.equal(await p.getByText('Une nouvelle version est prête.').count(), 0);
 });
+
+test('un fichier refusé au démarrage : l’appli se recharge seule, puis propose un bouton', async () => {
+  const s = await demarrer({ donnees: remplies() }), n = await nav.newContext({ serviceWorkers: 'block' }), p = await n.newPage(); let refus = 1;
+  await p.route('**/app/js/vues.js', (r) => (refus-- > 0 ? r.fulfill({ status: 403, body: 'non' }) : r.continue()));
+  await p.goto(`${s.url}/app/`); await p.getByRole('heading', { name: 'Jouer pour s’unir' }).waitFor();
+  refus = 99; await p.evaluate(() => sessionStorage.setItem('jp:secours', '1')); await p.reload(); await p.getByText('L’appli n’a pas pu s’ouvrir').waitFor();
+  refus = 0; await p.getByRole('button', { name: 'Réessayer' }).click(); await p.getByRole('heading', { name: 'Jouer pour s’unir' }).waitFor(); await n.close(); await s.fermer();
+});

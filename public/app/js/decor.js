@@ -67,8 +67,8 @@ export function scene(couleursDesLieux = [], quand = moment(), classe = '', cadr
 /* ---------- Carte illustrée de l'accueil ---------- */
 const mercator = (lat) => (Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * 180) / Math.PI;
 /** Place les noms sans qu'ils se chevauchent : rend, pour chaque point, le côté du nom ou rien. */
-export function placerNoms(points, { taille = 13, rayon = 12 } = {}) {
-  const pris = points.map((p) => [p.x - rayon, p.y - rayon, p.x + rayon, p.y + rayon]), libre = (b, i) => pris.every((o, j) => j === i || b[2] < o[0] || b[0] > o[2] || b[3] < o[1] || b[1] > o[3]);
+export function placerNoms(points, { taille = 13, rayon = 12, reserves = [] } = {}) {
+  const pris = [...points.map((p) => [p.x - rayon, p.y - rayon, p.x + rayon, p.y + rayon]), ...reserves], libre = (b, i) => pris.every((o, j) => j === i || b[2] < o[0] || b[0] > o[2] || b[3] < o[1] || b[1] > o[3]);
   return points.map((p, i) => {
     const l = p.nom.length * taille * 0.56 + 6, h = taille * 0.62;
     for (const [cote, b] of [['droite', [p.x + rayon, p.y - h, p.x + rayon + l, p.y + h]], ['gauche', [p.x - rayon - l, p.y - h, p.x - rayon, p.y + h]]]) {
