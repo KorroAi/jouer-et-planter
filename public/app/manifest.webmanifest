@@ -2,7 +2,7 @@
   "id": "/app/",
   "name": "Jouer et Planter",
   "short_name": "Jouer Planter",
-  "description": "Les fêtes, la carte des villages, tes événements, tes plantations et les dons de l’association Jouer et Planter.",
+  "description": "Les prochaines fêtes, tes événements, les alertes et toutes les façons d’aider l’association Jouer et Planter.",
   "lang": "fr",
   "start_url": "/app/",
   "scope": "/app/",
@@ -18,6 +18,6 @@
   "shortcuts": [
     { "name": "Agenda", "url": "/app/#/agenda", "icons": [{ "src": "/app/img/icone-192.png", "sizes": "192x192" }] },
     { "name": "Faire un don", "url": "/app/#/don", "icons": [{ "src": "/app/img/icone-192.png", "sizes": "192x192" }] },
-    { "name": "Mes plantations", "url": "/app/#/moi", "icons": [{ "src": "/app/img/icone-192.png", "sizes": "192x192" }] }
+    { "name": "Mes événements", "url": "/app/#/moi", "icons": [{ "src": "/app/img/icone-192.png", "sizes": "192x192" }] }
   ]
 }

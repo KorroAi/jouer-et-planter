@@ -81,6 +81,14 @@
     {
       "source": "/api/admin/",
       "destination": "/api/admin"
+    },
+    {
+      "source": "/api/public/",
+      "destination": "/api/public"
+    },
+    {
+      "source": "/api/rappels/",
+      "destination": "/api/rappels"
     }
   ],
   "headers": [
@@ -113,6 +121,20 @@
           "value": "nosniff"
         }
       ]
+    }
+  ],
+  "functions": {
+    "api/public.mjs": {
+      "includeFiles": "public/donnees/app.json"
+    },
+    "api/rappels.mjs": {
+      "includeFiles": "public/donnees/app.json"
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/rappels/",
+      "schedule": "0 8 * * *"
     }
   ]
 }

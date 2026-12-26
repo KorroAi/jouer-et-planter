@@ -51,22 +51,45 @@ export function fauxGitHub(depart = {}) {
   return etat;
 }
 
+/** Fausse mémoire Upstash : les commandes Redis utilisées par api/, gardées en mémoire. */
+export function fausseMemoire() {
+  const m = new Map(), h = (k) => { if (!m.has(k)) m.set(k, new Map()); return m.get(k); }, fini = (k) => { if (m.get(k) instanceof Map && !m.get(k).size) m.delete(k); };
+  const C = {
+    GET: (k) => m.get(k) ?? null, SET: (k, v, ...o) => { if (o.includes('NX') && m.has(k)) return null; m.set(k, v); return 'OK'; }, DEL: (k) => Number(m.delete(k)),
+    INCR: (k) => { const n = Number(m.get(k) || 0) + 1; m.set(k, String(n)); return n; }, EXPIRE: () => 1, EXPIREAT: () => 1,
+    HSET: (k, c, v) => { h(k).set(c, v); return 1; }, HGET: (k, c) => m.get(k)?.get(c) ?? null, HGETALL: (k) => [...(m.get(k) || [])].flat(), HVALS: (k) => [...(m.get(k)?.values() || [])], HKEYS: (k) => [...(m.get(k)?.keys() || [])],
+    HLEN: (k) => m.get(k)?.size || 0, HEXISTS: (k, c) => Number(!!m.get(k)?.has(c)), HDEL: (k, ...c) => { const n = c.filter((x) => m.get(k)?.delete(x)).length; fini(k); return n; },
+  };
+  const etat = { m, panne: false, alertes: [] };
+  etat.serveur = createServer(async (req, res) => {
+    const o = []; for await (const x of req) o.push(x);
+    if (req.url.startsWith('/telephone/')) { etat.alertes.push({ telephone: req.url.slice(11), entetes: req.headers, corps: Buffer.concat(o) }); res.statusCode = req.url.endsWith('/perdu') ? 410 : 201; return res.end(); }
+    if (etat.panne || req.headers.authorization !== 'Bearer memoire-de-test') { res.statusCode = 500; return res.end('{}'); }
+    res.end(JSON.stringify(JSON.parse(Buffer.concat(o)).map(([n, ...a]) => (C[n] ? { result: C[n](...a) } : { error: `commande inconnue ${n}` }))));
+  });
+  return etat;
+}
+
 const regleEntete = (source) => new RegExp('^' + source.replace(/[.]/g, '\\.').replace(/\/:chemin\*/g, '(?:/.*)?').replace(/\(\.\*\)|\(\\\.\*\)/g, '.*') + '$');
 
 /** Sert public/ comme Vercel (en-têtes, barre finale) avec, par dessus, les fichiers publiés en mémoire. */
-export async function demarrer({ port = 0, motDePasse = 'jouer et planter', donnees } = {}) {
+export async function demarrer({ port = 0, motDePasse = 'jouer et planter', donnees, memoire = true } = {}) {
   const app = donnees ? JSON.stringify(donnees) : await readFile(join(RACINE, 'public/donnees/app.json'), 'utf8');
   const git = fauxGitHub({ 'public/donnees/app.json': app });
   await new Promise((r) => git.serveur.listen(0, '127.0.0.1', r));
   Object.assign(process.env, { JP_GITHUB_API: `http://127.0.0.1:${git.serveur.address().port}`, JP_GITHUB_TOKEN: 'jeton-de-test' });
   if (motDePasse) process.env.JP_ADMIN_MOT_DE_PASSE = motDePasse;
-  const { default: admin } = await import('../api/admin.mjs');
+  const mem = fausseMemoire(); await new Promise((r) => mem.serveur.listen(0, '127.0.0.1', r));
+  mem.url = `http://127.0.0.1:${mem.serveur.address().port}`;
+  if (memoire) Object.assign(process.env, { KV_REST_API_URL: mem.url, KV_REST_API_TOKEN: 'memoire-de-test', JP_ALERTES_LOCAL: '1' }); else delete process.env.KV_REST_API_URL;
+  const api = {}; for (const n of ['admin', 'public', 'rappels']) api[n] = (await import(`../api/${n}.mjs`)).default;
   const vercel = JSON.parse(await readFile(join(RACINE, 'vercel.json'), 'utf8'));
   const entetes = (vercel.headers || []).map((h) => [regleEntete(h.source), h.headers]);
   const serveur = createServer(async (req, res) => {
     try {
       const chemin = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-      if (chemin.startsWith('/api/admin')) return await admin(req, res);
+      const fonction = chemin.match(/^\/api\/(\w+)\/$/)?.[1];
+      if (Object.hasOwn(api, fonction || '')) return await api[fonction](req, res);
       for (const [regle, liste] of entetes) if (regle.test(chemin)) liste.forEach((h) => res.setHeader(h.key, h.value));
       if (!extname(chemin) && !chemin.endsWith('/')) { res.statusCode = 308; res.setHeader('Location', chemin + '/'); return res.end(); }
       const relatif = 'public' + normalize(chemin) + (chemin.endsWith('/') ? 'index.html' : '');
@@ -84,10 +107,11 @@ export async function demarrer({ port = 0, motDePasse = 'jouer et planter', donn
     } catch (e) { console.error(e); res.statusCode = 500; res.end(); }
   });
   await new Promise((r) => serveur.listen(port, r));
-  return { url: `http://localhost:${serveur.address().port}`, git, fermer: () => { serveur.closeAllConnections(); serveur.close(); git.serveur.closeAllConnections(); git.serveur.close(); } };
+  process.env.JP_CONTENU_URL = `http://127.0.0.1:${serveur.address().port}/donnees/app.json`;
+  return { url: `http://localhost:${serveur.address().port}`, git, mem, fermer: () => { mem.serveur.closeAllConnections(); mem.serveur.close(); serveur.closeAllConnections(); serveur.close(); git.serveur.closeAllConnections(); git.serveur.close(); } };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { url } = await demarrer({ port: Number(process.env.PORT) || 8765 });
-  console.log(`Site  : ${url}/\nAppli : ${url}/app/\nÉquipe : ${url}/app/#/equipe (mot de passe : jouer et planter)\nLes publications restent en mémoire.`);
+  console.log(`Site  : ${url}/\nAppli : ${url}/app/\nÉquipe : ${url}/app/#/equipe (mot de passe : jouer et planter)\nLes publications, inscriptions et demandes restent en mémoire.`);
 }

@@ -1,37 +1,21 @@
 // Espace équipe de l'appli : connexion et publication.
 //   GET  /api/admin/          → { configure, manques, connecte, nom, donnees? }
 //   POST /api/admin/          → { action: connexion | deconnexion | enregistrer | supprimer | passage | reglages, … }
+//        et pour la mémoire privée : boite | demande | desinscrire | alerte | alerte-equipe
 // Réglages Vercel : JP_ADMIN_MOT_DE_PASSE et JP_GITHUB_TOKEN (voir APPLI.md).
 import { randomBytes } from 'node:crypto';
-import { ErreurSaisie, IDENTIFIANT, collection, lirePhoto, lireReglages, slug } from './_lib/regles.mjs';
+import { IDENTIFIANT, collection, lirePhoto, lireReglages, slug } from './_lib/regles.mjs';
 import { ConflitGitHub, lireFichier, publier, tete } from './_lib/github.mjs';
 import { calendrier, pagePartage } from './_lib/rendu.mjs';
+import { Refus, lireCorps, repondre, verifierOrigine } from './_lib/http.mjs';
+import { cle, enObjets, memoireActive, redis } from './_lib/memoire.mjs';
+import { abonnementValide, idAbonnement, prevenir } from './_lib/alertes.mjs';
+import { aParis, enClair } from './_lib/contenu.mjs';
+import { recompter } from './public.mjs';
 import { creerCookie, effacerCookie, lireSession, manques, motDePasseCorrect } from './_lib/session.mjs';
 
 const FICHIER = 'public/donnees/app.json';
-const CORPS_MAX = 4.4 * 1024 * 1024;
-
-class Refus extends Error { constructor(code, message) { super(message); this.code = code; } }
-
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function lireCorps(req) {
-  let c;
-  try { c = req.body; } catch { throw new Refus(400, 'Demande illisible.'); } // Vercel lit le JSON ici
-  if (c === undefined) {
-    const morceaux = []; let poids = 0;
-    for await (const m of req) {
-      poids += m.length;
-      if (poids > CORPS_MAX) throw new Refus(413, 'L’envoi est trop lourd.');
-      morceaux.push(m);
-    }
-    c = Buffer.concat(morceaux).toString();
-  }
-  if (Buffer.isBuffer(c)) c = c.toString();
-  if (typeof c === 'string') { try { c = JSON.parse(c); } catch { throw new Refus(400, 'Demande illisible.'); } }
-  if (!c || typeof c !== 'object' || Array.isArray(c)) throw new Refus(400, 'Demande illisible.');
-  return c;
-}
 
 async function lireDonnees() {
   const sha = await tete();
@@ -88,7 +72,7 @@ function enregistrer(donnees, corps, image) {
   if (ancien) liste[liste.indexOf(ancien)] = element; else liste.push(element);
   if (c.cle === 'evenements') liste.sort((a, b) => a.debut.localeCompare(b.debut));
   if (c.cle === 'actus') liste.sort((a, b) => b.date.localeCompare(a.date));
-  if (c.cle === 'lieux') donnees.carteMaj = new Date().toISOString().slice(0, 10);
+  if (c.cle === 'lieux') donnees.carteMaj = aParis().slice(0, 10);
   if (PARTAGEABLE.includes(corps.type)) {
     fichiers.push({ chemin: `public/partage/${id}/index.html`, texte: pagePartage(corps.type, element) });
     if (corps.type === 'evenement') fichiers.push({ chemin: `public/partage/${id}/evenement.ics`, texte: calendrier([element], new Date().toISOString()) });
@@ -104,7 +88,7 @@ function supprimer(donnees, corps) {
   // Les actus d'origine du site n'ont pas de page de partage : elles gardent leur propre adresse.
   if (corps.type === 'evenement') fichiers.push({ chemin: `public/partage/${e.id}/evenement.ics`, supprimer: true });
   if (PARTAGEABLE.includes(corps.type) && !e.sansPartage) fichiers.push({ chemin: `public/partage/${e.id}/index.html`, supprimer: true });
-  if (c.cle === 'lieux') donnees.carteMaj = new Date().toISOString().slice(0, 10);
+  if (c.cle === 'lieux') donnees.carteMaj = aParis().slice(0, 10);
   return { id: e.id, fichiers, message: `Supprime ${corps.type} : ${e.titre || e.nom}` };
 }
 
@@ -117,12 +101,60 @@ function passage(donnees, corps) {
   const existant = donnees.lieux.find((l) => slug(l.nom) === slug(lieu.nom));
   let id = existant?.id;
   if (existant) { if (!existant.cat.includes('artistes')) existant.cat.push('artistes'); } else ({ id } = enregistrer(donnees, { type: 'lieu', element: lieu }));
-  donnees.carteMaj = new Date().toISOString().slice(0, 10);
+  donnees.carteMaj = aParis().slice(0, 10);
   for (const c of donnees.chiffres) {
     if (c.id === 'graines') c.nombre += graines;
     if (c.id === 'evenements') c.nombre += sorties;
   }
   return { id, message: `Passage des artistes : ${lieu.nom}` };
+}
+
+/** Prévient les téléphones abonnés. Un événement modifié ne prévient que les personnes inscrites. */
+async function annoncer(corps, { id, donnees }) {
+  const e = donnees[collection(corps.type).cle].find((x) => x.id === id), lien = `/app/#/${corps.type}/${id}`;
+  try {
+    if (corps.type === 'actu') return await prevenir('alertes', { titre: e.titre, texte: e.resume, lien });
+    if (corps.type === 'besoin') return await prevenir('alertes', { titre: `On cherche : ${e.titre}`, texte: e.texte || e.commune || 'Tu peux aider ?', lien: '/app/#/aider' });
+    if (corps.type !== 'evenement') return 0;
+    const texte = `${enClair(e.debut)}, ${[e.lieu, e.commune].filter(Boolean).join(', ')}`;
+    if (!corps.id) return await prevenir('alertes', { titre: e.titre, texte, lien });
+    return await prevenir('alertes', { titre: e.statut === 'annule' ? `Annulé : ${e.titre}` : `Du nouveau : ${e.titre}`, texte, lien }, (a) => a.evenements?.includes(id));
+  } catch (err) { console.error(err); return 0; } // la publication, elle, a bien marché
+}
+
+/** La mémoire privée : inscriptions, demandes et alertes. */
+async function boite(corps) {
+  if (corps.action === 'demande') {
+    const [v] = await redis(['HGET', cle('demandes'), corps.id]);
+    if (!v) throw new Refus(404, 'Cette demande n’existe plus.');
+    await redis(corps.effacer === true ? ['HDEL', cle('demandes'), corps.id] : ['HSET', cle('demandes'), corps.id, JSON.stringify({ ...JSON.parse(v), fait: corps.fait === true })]);
+  }
+  if (corps.action === 'desinscrire') {
+    if (!IDENTIFIANT.test(corps.evenement)) throw new Refus(400, 'Identifiant invalide.');
+    await redis(['HDEL', cle(`inscrits:${corps.evenement}`), corps.id]); await recompter(corps.evenement);
+  }
+  if (corps.action === 'alerte-equipe') {
+    if (!abonnementValide(corps.abonnement)) throw new Refus(400, 'Ce téléphone ne peut pas recevoir d’alertes.');
+    const { endpoint, keys: { p256dh, auth } } = corps.abonnement, id = idAbonnement(endpoint);
+    await redis(corps.actif === true ? ['HSET', cle('equipe'), id, JSON.stringify({ endpoint, keys: { p256dh, auth } })] : ['HDEL', cle('equipe'), id]);
+  }
+  if (corps.action === 'alerte') {
+    const { texte: t } = lireReglages({ annonce: { texte: corps.texte } }, {}).annonce || {};
+    if (!t) throw new Refus(400, 'Écris le message à envoyer.');
+    return { prevenus: await prevenir('alertes', { titre: 'Jouer et Planter', texte: t, lien: '/app/' }) };
+  }
+  const [demandes, comptes, abonnes, moi] = await redis(['HGETALL', cle('demandes')], ['HKEYS', cle('comptes')], ['HLEN', cle('alertes')], ['HEXISTS', cle('equipe'), idAbonnement(corps.endpoint || corps.abonnement?.endpoint || '')]);
+  // Les demandes de plus d'un an s'effacent toutes seules.
+  const limite = new Date(Date.now() - 365 * 864e5).toISOString(), toutes = enObjets(demandes).map(([id, d]) => ({ id, ...d })), vieilles = toutes.filter((d) => d.le < limite);
+  if (vieilles.length) await redis(['HDEL', cle('demandes'), ...vieilles.map((d) => d.id)]);
+  const listes = comptes.length ? await redis(...comptes.map((id) => ['HGETALL', cle(`inscrits:${id}`)])) : [];
+  const expirees = comptes.filter((_, i) => !listes[i].length);
+  if (expirees.length) await redis(['HDEL', cle('comptes'), ...expirees]);
+  return {
+    actif: true, abonnes, alerteEquipe: moi === 1,
+    demandes: toutes.filter((d) => d.le >= limite).sort((a, b) => a.fait - b.fait || b.le.localeCompare(a.le)),
+    inscrits: Object.fromEntries(comptes.map((id, i) => [id, enObjets(listes[i]).map(([k, x]) => ({ id: k, ...x })).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))])),
+  };
 }
 
 async function traiter(req, securise) {
@@ -133,9 +165,7 @@ async function traiter(req, securise) {
     return { configure: true, manques: [], connecte: true, nom: session.nom, donnees: (await lireDonnees()).donnees };
   }
   if (req.method !== 'POST') throw new Refus(405, 'Méthode refusée.');
-  // Seule l'appli elle même peut envoyer cette demande.
-  const origine = req.headers.origin;
-  if (req.headers['x-jp-appli'] !== '1' || (origine && URL.parse(origine)?.host !== req.headers.host)) throw new Refus(403, 'Demande refusée.');
+  verifierOrigine(req);
   if (manque.length) throw new Refus(503, 'L’espace équipe n’est pas encore activé.');
   const corps = await lireCorps(req);
 
@@ -152,9 +182,18 @@ async function traiter(req, securise) {
   if (corps.action === 'enregistrer') {
     if (corps.id !== undefined && corps.id !== null && !IDENTIFIANT.test(corps.id)) throw new Refus(400, 'Identifiant invalide.');
     const image = corps.photo ? { ...lirePhoto(corps.photo), jeton: randomBytes(4).toString('hex') } : null;
-    return modifier(session.nom, (d) => enregistrer(d, corps, image));
+    const r = await modifier(session.nom, (d) => enregistrer(d, corps, image));
+    return corps.prevenir === true && memoireActive() ? { ...r, prevenus: await annoncer(corps, r) } : r;
   }
-  if (corps.action === 'supprimer') return modifier(session.nom, (d) => supprimer(d, corps));
+  if (corps.action === 'supprimer') {
+    const r = await modifier(session.nom, (d) => supprimer(d, corps));
+    if (corps.type === 'evenement' && memoireActive()) await redis(['DEL', cle(`inscrits:${corps.id}`)], ['HDEL', cle('comptes'), corps.id]).catch(console.error);
+    return r;
+  }
+  if (['boite', 'demande', 'desinscrire', 'alerte', 'alerte-equipe'].includes(corps.action)) {
+    if (!memoireActive()) { if (corps.action === 'boite') return { actif: false, demandes: [], inscrits: {}, abonnes: 0, alerteEquipe: false }; throw new Refus(503, 'Les inscriptions et les alertes ne sont pas encore activées.'); }
+    return boite(corps);
+  }
   if (corps.action === 'passage') return modifier(session.nom, (d) => passage(d, corps));
   if (corps.action === 'reglages') {
     const noms = { annonce: 'l’annonce', campagne: 'la collecte', chiffres: 'les chiffres' };
@@ -168,27 +207,13 @@ async function traiter(req, securise) {
   throw new Refus(400, 'Action inconnue.');
 }
 
-export default async function handler(req, res) {
+export default function handler(req, res) {
   const securise = !/^(localhost|127\.0\.0\.1)(:|$)/.test(req.headers.host || '');
-  let code = 200, sortie;
-  try {
-    sortie = await traiter(req, securise);
-  } catch (e) {
-    if (e instanceof Refus) { code = e.code; sortie = { erreur: e.message }; }
-    else if (e instanceof ErreurSaisie) { code = 400; sortie = { erreur: e.message }; }
-    else if (e instanceof ConflitGitHub) { code = 409; sortie = { erreur: 'Quelqu’un publie en même temps que toi. Réessaie dans un instant.' }; }
-    else {
-      console.error(e);
-      code = 502;
-      sortie = { erreur: e.code === 401 || e.code === 403 || e.code === 404
-        ? 'GitHub refuse l’accès. Le jeton JP_GITHUB_TOKEN est expiré ou n’a pas le droit d’écrire dans le dépôt.'
-        : 'La publication n’a pas fonctionné. Réessaie dans un instant.' };
-    }
-  }
-  const { cookie, ...reponse } = sortie;
-  if (cookie) res.setHeader('Set-Cookie', cookie);
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
-  res.statusCode = code;
-  res.end(JSON.stringify(reponse));
+  return repondre(res, () => traiter(req, securise), (e) => {
+    if (e instanceof ConflitGitHub) return [409, { erreur: 'Quelqu’un publie en même temps que toi. Réessaie dans un instant.' }];
+    console.error(e);
+    return [502, { erreur: [401, 403, 404].includes(e.code)
+      ? 'GitHub refuse l’accès. Le jeton JP_GITHUB_TOKEN est expiré ou n’a pas le droit d’écrire dans le dépôt.'
+      : 'La publication n’a pas fonctionné. Réessaie dans un instant.' }];
+  });
 }

@@ -158,7 +158,7 @@ def appli_bloc() -> str:
         '<section class="jp2-section jp2-section--creme alignfull"><div class="jp2-contenu jp2-encart-appli">'
         '<img src="/app/img/icone.svg" alt="" width="150" height="150" loading="lazy">'
         '<div><h2 class="jp2-titre">L’association dans ta poche</h2>'
-        '<p class="jp2-intro">Les prochaines fêtes, la carte des villages, tes événements et tes plantations. Gratuit, sans compte à créer.</p>'
+        '<p class="jp2-intro">Vois les prochaines fêtes, dis que tu viens et reçois un rappel la veille. Gratuit, sans compte à créer.</p>'
         '<div class="jp2-boutons"><a class="wp-block-button__link wp-element-button jp2-btn jp2-btn--orange" href="/app/">Ouvrir l’appli</a></div>'
         '</div></div></section>'
     )

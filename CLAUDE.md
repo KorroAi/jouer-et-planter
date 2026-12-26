@@ -56,6 +56,8 @@ Newsletter : **Brevo** (remplace Jetpack). Domaine : transfert de WordPress.com 
 - **Chiffres, carte, agenda et nouvelles : `public/donnees/app.json`**, seule source. `pages.py` y lit chiffres et carte ;
   les copies dans `site.json` ne servent plus. L'équipe écrit ce fichier en ligne : `git pull` avant de travailler.
 - Après tout changement dans `public/app/` : `python3 outils/appli.py`. Tests : `node --test --test-concurrency=1 outils/tests/*.test.mjs`.
+- Inscriptions, demandes et alertes : `api/public.mjs`, `api/rappels.mjs`, mémoire Upstash (jamais dans le dépôt, qui est public).
+- L'appli doit rester simple : cinq onglets, un but par écran, formulaires courts (demande de l'utilisateur, 26/12/2026).
 - `brevo.py` met aussi à jour `public/app/js/config.js`. Mot de passe et jeton : uniquement dans Vercel.
 
 ## Aperçu local

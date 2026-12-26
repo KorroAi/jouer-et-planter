@@ -3,12 +3,13 @@ import { $, fermerFenetres, html, icone, message } from './noyau.js';
 import { charger, donnees, estHorsLigne, surContenu } from './donnees.js';
 import { nouveautes, preparerVus, surMoi } from './moi.js';
 import { VUES } from './vues.js';
+import { lireLien, surLien } from './lien.js';
 import { ACTIONS, ENVOIS, montrerAlertes, montrerInstallation } from './actions.js';
 
 const zone = $('#contenu');
-const MENU = [['', 'Accueil', 'maison'], ['agenda', 'Agenda', 'agenda'], ['don', 'Don', 'coeur'], ['carte', 'Carte', 'carte'], ['moi', 'Mon jardin', 'pousse']];
-const MENU_LARGE = [['', 'Accueil'], ['agenda', 'Agenda'], ['carte', 'Carte'], ['actus', 'Nouvelles'], ['aider', 'Aider'], ['asso', 'L’association'], ['moi', 'Mon jardin']];
-const PARENT = { evenement: 'agenda', actu: 'actus', actus: 'actus', aider: 'aider', asso: 'asso', equipe: 'moi' };
+const MENU = [['', 'Accueil', 'maison'], ['agenda', 'Agenda', 'agenda'], ['don', 'Donner', 'coeur'], ['aider', 'Aider', 'gens'], ['moi', 'Mes dates', 'etoile']];
+const MENU_LARGE = [['', 'Accueil'], ['agenda', 'Agenda'], ['aider', 'Aider'], ['actus', 'Nouvelles'], ['carte', 'Carte'], ['asso', 'L’association'], ['moi', 'Mes événements']];
+const PARENT = { evenement: 'agenda', actu: 'actus', equipe: 'moi' };
 const positions = new Map();
 let fin = null, cle = null, retour = false;
 
@@ -17,7 +18,7 @@ const lireAdresse = () => location.hash.replace(/^#\/?/, '').split('/').map((x) 
 function menus(nom) {
   const actif = PARENT[nom] || nom, neufs = nouveautes('evenements', donnees()), actusNeuves = nouveautes('actus', donnees());
   const point = (n, quoi) => n > 0 && html`<i class="point" aria-label="${n} ${quoi}"></i>`;
-  $('#bas').innerHTML = html`${MENU.map(([id, t, i]) => html`<a href="#/${id}" class="bas__${id || 'accueil'}" ${(id === actif || (id === '' && ['actus', 'aider', 'asso'].includes(actif))) && html`aria-current="page"`}><span>${icone(i)}${id === 'agenda' && point(neufs, 'nouveaux')}${id === '' && point(actusNeuves, 'nouvelles')}</span>${t}</a>`)}`;
+  $('#bas').innerHTML = html`${MENU.map(([id, t, i]) => html`<a href="#/${id}" class="bas__${id || 'accueil'}" ${(id === actif || (id === '' && ['actus', 'carte', 'asso'].includes(actif))) && html`aria-current="page"`}><span>${icone(i)}${id === 'agenda' && point(neufs, 'nouveaux')}${id === '' && point(actusNeuves, 'nouvelles')}</span>${t}</a>`)}`;
   $('#haut').innerHTML = html`<a href="#/" class="haut__logo"><img src="/app/img/logo.png" width="355" height="238" alt="Jouer et Planter, accueil"></a><nav aria-label="Menu">${MENU_LARGE.map(([id, t]) => html`<a href="#/${id}" ${id === actif && html`aria-current="page"`}>${t}${id === 'agenda' && point(neufs, 'nouveaux')}${id === 'actus' && point(actusNeuves, 'nouvelles')}</a>`)}</nav><a class="btn btn--orange" href="#/don" ${actif === 'don' && html`aria-current="page"`}>${icone('coeur')} Faire un don</a>`;
 }
 
@@ -45,7 +46,7 @@ async function afficher({ garder = false } = {}) {
   cle = nouvelleCle; retour = false;
   fin = vue.apres?.(zone) || null;
   menus(nom); // une nouveauté vient peut être d'être lue
-  if (nom === 'moi') { montrerInstallation(); montrerAlertes(); }
+  montrerInstallation(); montrerAlertes();
 }
 
 /* Une personne en train d'écrire ne doit pas perdre son texte : on attend avant de redessiner. */
@@ -87,16 +88,17 @@ async function installerHorsConnexion() {
 
 async function demarrer() {
   try { await charger(); } catch {
-    zone.innerHTML = html`<div class="page"><div class="vide"><h1>Le jardin est injoignable</h1><p>Vérifie ta connexion puis réessaie.</p><button type="button" class="btn btn--orange" id="reessayer">Réessayer</button></div></div>`;
+    zone.innerHTML = html`<div class="page"><div class="vide"><h1>Pas de connexion</h1><p>L’appli a besoin d’internet la première fois. Réessaie dans un instant.</p><button type="button" class="btn btn--orange" id="reessayer">Réessayer</button></div></div>`;
     $('#reessayer').onclick = demarrer; return;
   }
   preparerVus(donnees());
+  await Promise.race([lireLien(), new Promise((r) => setTimeout(r, 1200))]);
   await afficher();
-  surContenu(rafraichir); surMoi(rafraichir);
-  const relire = () => { if (document.visibilityState === 'visible') charger().catch(() => {}); };
+  surContenu(rafraichir); surMoi(rafraichir); surLien(rafraichir);
+  const relire = () => { if (document.visibilityState === 'visible') { charger().catch(() => {}); lireLien(); } };
   document.addEventListener('visibilitychange', relire);
-  addEventListener('online', () => charger({ force: true }).catch(() => {}));
+  addEventListener('online', () => { charger({ force: true }).catch(() => {}); lireLien(); });
   addEventListener('offline', () => charger({ force: true }).catch(() => {}));
-  installerHorsConnexion();
+  await installerHorsConnexion(); montrerAlertes();
 }
 demarrer();

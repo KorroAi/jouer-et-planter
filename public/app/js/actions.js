@@ -1,19 +1,17 @@
 // Tout ce que font les boutons ( data-action ) et les formulaires ( data-envoi ).
-import { $, aujourdhui, chargerScript, confirmer, copier, dateLongue, fenetre, finDe, heure, html, icone, lieuComplet, message, partager, passe } from './noyau.js';
+import { $, $$, chargerScript, confirmer, copier, dateLongue, fenetre, fermerFenetres, finDe, heure, html, icone, lieuComplet, message, partager } from './noyau.js';
 import { donnees, evenement, actu } from './donnees.js';
-import { ETAPES, changer, etape, moi, repondre, reponse, toutEffacer, uid } from './moi.js';
-import { accord, note } from './jardin.js';
+import { changer, garderReponse, moi, monJeton, oublier, reponse, toutEffacer } from './moi.js';
+import { activerAlertes, arreterAlertes, direct, envoyer, etatAlertes, iOS, installee, suivreMesEvenements } from './lien.js';
 import { AGENDA_ICS, BREVO, EMAIL, HELLOASSO, SITE, WHATSAPP } from './config.js';
-import { adressePartage } from './vues.js';
+import { adressePartage, canaux, coordonnees, formulaire } from './vues.js';
 
-const garde = (ok) => { if (!ok) message('Ton navigateur refuse d’enregistrer sur ce téléphone (navigation privée ?).'); return ok; };
-
-/** Message prêt à partir : par email, ou à copier si aucun logiciel d'email n'est réglé. */
+/** Secours tant que la réception directe n'est pas activée : un email prêt à partir. */
 function ecrire(sujet, corps) {
-  fenetre('Ton message est prêt', html`<div class="citation"><b>${sujet}</b>\n\n${corps}</div><p>Il part de ton adresse email vers <b>${EMAIL}</b>. Rien n’est enregistré par l’appli.</p>
-  <div class="pile"><a class="btn btn--vert" href="mailto:${EMAIL}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}">${icone('email')} Ouvrir mon email</a>
-  <button type="button" class="btn btn--clair" data-copie>${icone('copier')} Copier le message</button><button type="button" class="btn btn--clair" data-adresse>${icone('copier')} Copier l’adresse</button></div>`, {
-    apres: (d) => { $('[data-copie]', d).onclick = () => copier(`${sujet}\n\n${corps}`); $('[data-adresse]', d).onclick = () => copier(EMAIL); },
+  fenetre('Ton message est prêt', html`<div class="citation"><b>${sujet}</b>\n\n${corps}</div>
+  <div class="pile"><a class="btn btn--vert" href="mailto:${EMAIL}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}">${icone('email')} L’envoyer par email</a>
+  <button type="button" class="btn btn--clair" data-copie>${icone('copier')} Copier le message</button></div><p class="note">À envoyer à ${EMAIL}</p>`, {
+    apres: (d) => { $('[data-copie]', d).onclick = () => copier(`${sujet}\n\n${corps}`); },
   });
 }
 
@@ -54,59 +52,91 @@ export async function stand(choix = 'don', perso) {
 let invite = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); invite = e; montrerInstallation(); });
 addEventListener('appinstalled', () => { invite = null; montrerInstallation(); message('L’appli est installée !'); });
-const installee = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const iOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const montrerInstallation = () => { const li = $('[data-installer]'); if (li) li.hidden = installee(); };
+const etapes = () => (iOS()
+  ? html`<ol class="etapes"><li>Ouvre cette page dans Safari.</li><li>Touche le bouton Partager ${icone('partage')}.</li><li>Choisis « Sur l’écran d’accueil ».</li></ol>`
+  : html`<ol class="etapes"><li>Ouvre le menu de ton navigateur (les trois points).</li><li>Choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».</li></ol>`);
 
-/* ---------- Alertes (téléphones Android avec l'appli installée) ---------- */
-async function alertesPossibles() {
-  if (!('Notification' in window) || !('serviceWorker' in navigator)) return null;
-  const r = await navigator.serviceWorker.getRegistration('/app/');
-  return r && 'periodicSync' in r ? r : null;
-}
+/* ---------- Alertes ---------- */
+const DIT = { active: 'Activées : nouvelles dates et rappel la veille', possible: 'Nouvelles dates et rappel la veille', installer: 'Installe d’abord l’appli sur ton iPhone', bloquee: 'Bloquées dans les réglages de ton téléphone' };
 export async function montrerAlertes() {
-  const li = $('[data-alertes]'); if (!li) return;
-  const r = await alertesPossibles(); if (!r) return;
-  li.hidden = false;
-  const actif = (await r.periodicSync.getTags().catch(() => [])).includes('nouvelles');
-  $('[data-alertes-etat]', li).textContent = actif ? 'Activées. Touche pour arrêter.' : 'Une notification quand il y a du nouveau';
-  $('button', li).setAttribute('aria-pressed', String(actif));
+  const e = await etatAlertes();
+  $$('[data-alertes]').forEach((li) => {
+    li.hidden = e === 'impossible'; $('[data-alertes-etat]', li).textContent = DIT[e] || '';
+    $('button', li).setAttribute('aria-pressed', String(e === 'active'));
+  });
 }
 
-/* ---------- Fiche de plantation ---------- */
-function formulairePlante(p) {
-  const v = p || { nom: '', date: aujourdhui(), lieu: '', arrosage: 3, note: '' };
-  fenetre(p ? 'Modifier ma plantation' : 'Nouvelle plantation', html`<form class="formulaire" method="dialog"><label>Qu’as tu planté ?<input name="nom" required maxlength="60" value="${v.nom}" placeholder="tomates, tournesols…"></label>
-  <label>Quand ?<input name="date" type="date" required max="${aujourdhui()}" value="${v.date}"></label><label>Où ?<input name="lieu" maxlength="60" value="${v.lieu}" placeholder="balcon, potager…"></label>
-  <label>Me rappeler d’arroser<select name="arrosage">${[[0, 'Jamais'], [1, 'Tous les jours'], [2, 'Tous les 2 jours'], [3, 'Tous les 3 jours'], [7, 'Toutes les semaines'], [14, 'Toutes les 2 semaines']].map(([n, t]) => html`<option value="${n}" ${n === v.arrosage && html`selected`}>${t}</option>`)}</select></label>
-  <label>Notes<textarea name="note" rows="3" maxlength="500">${v.note}</textarea></label><div class="boutons"><button class="btn btn--vert">${p ? 'Enregistrer' : 'Planter'}</button>${p && html`<button type="button" class="btn btn--clair" data-suppr>${icone('poubelle')} Supprimer</button>`}</div></form>`, {
+/* ---------- J'y vais ---------- */
+const TRAJETS = { seul: 'Je me débrouille', propose: 'Je propose des places', cherche: 'Je cherche une place' };
+function formulaireVenir(e) {
+  const r = reponse(e.id) || { personnes: 1, aide: false, trajet: 'seul', places: 1 };
+  fenetre('J’y vais !', html`<p class="rappel"><b>${e.titre}</b><br>${dateLongue(e.debut)} à ${heure(e.debut)}, ${e.commune}</p><form class="formulaire" novalidate>
+  <div class="compteur" role="group" aria-label="Nombre de personnes"><span>On sera combien ?</span><button type="button" class="rond" data-pas="-1" aria-label="Une personne de moins">−</button><output>${r.personnes}</output><button type="button" class="rond" data-pas="1" aria-label="Une personne de plus">${icone('plus')}</button></div>
+  <label>Ton prénom<input name="nom" autocomplete="name" maxlength="80" required value="${moi().nom}"></label>
+  <label class="coche"><input type="checkbox" name="aide" ${r.aide && html`checked`}> Je peux donner un coup de main sur place</label>
+  <label>Pour venir<select name="trajet">${Object.entries(TRAJETS).map(([k, v]) => html`<option value="${k}" ${k === r.trajet && html`selected`}>${v}</option>`)}</select></label>
+  <div data-trajet class="deux" hidden><label data-places>Places libres<input name="places" type="number" inputmode="numeric" min="1" max="60" value="${r.places || 1}"></label><label>Départ de<input name="commune" maxlength="100" value="${r.commune || moi().commune}" placeholder="ta commune"></label></div>
+  <label data-contact hidden>Ton téléphone ou ton email<input name="contact" autocomplete="email" maxlength="120" value="${moi().contact}"></label>
+  <p class="retour retour--erreur" role="alert"></p><button class="btn btn--vert btn--gros">${reponse(e.id) ? 'Enregistrer' : 'Je confirme'}</button><p class="note">Seule l’équipe voit ces informations. Elles sont effacées deux mois après l’événement.</p></form>`, {
     apres: (d) => {
-      $('form', d).addEventListener('submit', (e) => {
-        e.preventDefault();
-        const f = Object.fromEntries(new FormData(e.target)), x = { nom: f.nom.trim(), date: f.date, lieu: f.lieu.trim(), arrosage: Number(f.arrosage), note: f.note.trim() };
-        if (!x.nom) return;
-        d.close();
-        if (garde(changer((m) => { if (p) Object.assign(m.plantations.find((y) => y.id === p.id), x); else m.plantations.push({ id: uid(), etape: 'seme', arroseLe: x.date, ...x }); }))) { if (!p) { accord(); message('C’est planté ! Une fleur de plus dans ton jardin.'); } }
+      const form = $('form', d), n = $('output', d), c = form.elements, retour = $('.retour', d), b = $('button:not([type])', d);
+      let personnes = r.personnes;
+      const ajuster = () => {
+        n.textContent = personnes; const t = c.trajet.value;
+        $('[data-trajet]', d).hidden = t === 'seul'; $('[data-places]', d).hidden = t !== 'propose'; $('[data-contact]', d).hidden = t === 'seul' && !c.aide.checked;
+      };
+      d.addEventListener('click', (x) => { const p = x.target.closest('[data-pas]'); if (p) { personnes = Math.max(1, Math.min(30, personnes + Number(p.dataset.pas))); ajuster(); } });
+      form.addEventListener('change', ajuster); ajuster();
+      form.addEventListener('submit', async (x) => {
+        x.preventDefault(); retour.textContent = '';
+        const v = { nom: c.nom.value.trim(), contact: c.contact.value.trim(), personnes, aide: c.aide.checked, trajet: c.trajet.value, places: Number(c.places.value) || 1, commune: c.commune.value.trim() };
+        const manque = !v.nom ? c.nom : v.trajet !== 'seul' && !v.commune ? c.commune : (v.aide || v.trajet !== 'seul') && !v.contact ? c.contact : null;
+        if (manque) { retour.textContent = manque === c.contact ? 'Laisse un téléphone ou un email pour que l’équipe te réponde.' : manque === c.nom ? 'Écris ton prénom.' : 'Écris d’où tu pars.'; manque.focus(); return; }
+        b.disabled = true;
+        try {
+          await envoyer({ action: 'inscrire', evenement: e.id, jeton: monJeton(), ...v, contact: v.aide || v.trajet !== 'seul' ? v.contact : '' });
+          changer((m) => { m.nom = v.nom; if (v.contact) m.contact = v.contact; if (v.commune) m.commune = v.commune; }, { silencieux: true });
+          const premier = !reponse(e.id);
+          d.close(); garderReponse(e, { personnes: v.personnes, aide: v.aide, trajet: v.trajet, places: v.places, commune: v.commune });
+          await suivreMesEvenements(); if (premier) confirmation(e); else message('C’est modifié.');
+        } catch (err) { retour.textContent = err.message; b.disabled = false; }
       });
-      const s = $('[data-suppr]', d);
-      if (s) s.onclick = async () => { d.close(); if (await confirmer('Supprimer cette plantation ?', `${p.nom} et ses notes seront effacées de ton téléphone.`, 'Supprimer')) changer((m) => { m.plantations = m.plantations.filter((y) => y.id !== p.id); }); };
     },
   });
 }
-const plante = (id) => moi().plantations.find((p) => p.id === id);
+async function confirmation(e) {
+  const alertes = await etatAlertes();
+  fenetre('C’est noté !', html`<p>L’équipe sait que tu viens à <b>${e.titre}</b>.</p><div class="pile">
+  ${alertes === 'possible' && html`<button type="button" class="btn btn--vert" data-action="alertes">${icone('cloche')} Me le rappeler la veille</button>`}
+  <button type="button" class="btn btn--clair" data-action="calendrier" data-id="${e.id}">${icone('agenda')} Mettre dans mon calendrier</button><button type="button" class="btn btn--clair" data-action="partager-evenement" data-id="${e.id}">${icone('partage')} Inviter des amis</button></div>`);
+}
 
 export const ACTIONS = {
   saut: () => $('#contenu').focus(),
-  repondre({ id, statut }) {
-    const e = evenement(id), nouveau = reponse(id) === statut ? null : statut;
-    if (!e || !garde(repondre(e, nouveau))) return;
-    if (nouveau === 'viens') { accord(); message(passe(e) ? 'Un souvenir de plus dans ton jardin !' : 'C’est noté dans tes événements. À bientôt !'); } else message(nouveau ? 'Gardé dans tes événements.' : 'Retiré de tes événements.');
+  venir({ id }) {
+    const e = evenement(id); if (!e) return;
+    if (direct()) return formulaireVenir(e);
+    if (reponse(id)) { location.hash = `#/evenement/${id}`; return; }
+    if (garderReponse(e, { personnes: 1, aide: false, trajet: 'seul' })) message('C’est noté dans tes événements !'); else message('Ton navigateur refuse d’enregistrer sur ce téléphone (navigation privée ?).');
   },
-  oublier({ id }) { changer((m) => { delete m.evenements[id]; }); location.hash = '#/agenda/miens'; },
-  prevenir({ id }) {
-    const e = evenement(id);
-    ecrire(`Je viens : ${e.titre}`, `Bonjour,\n\nJe viens à « ${e.titre} », le ${dateLongue(e.debut).toLowerCase()} à ${e.commune}.\nNous serons : \n\n${moi().prenom || ''}`.trim());
+  async 'ne-plus-venir'({ id }) {
+    if (!(await confirmer('Tu ne viens plus ?', direct() ? 'L’équipe verra que ta place est libre.' : 'L’événement sera retiré de ta liste.', 'Je ne viens plus'))) return;
+    try { if (direct()) await envoyer({ action: 'desinscrire', evenement: id, jeton: monJeton() }); oublier(id); await suivreMesEvenements(); message('C’est noté, à une prochaine fois.'); } catch (e) { message(e.message); }
   },
+  oublier({ id }) { oublier(id); location.hash = '#/moi'; },
+  prevenir() { fenetre('Être prévenu', html`<p>Choisis comment recevoir les nouvelles dates.</p>${canaux()}`, { apres: montrerAlertes }); montrerAlertes(); },
+  async alertes(_, b) {
+    const e = await etatAlertes(); b.disabled = true;
+    try {
+      if (e === 'installer') fenetre('Installer l’appli', html`<p>Sur iPhone, les alertes marchent une fois l’appli installée.</p>${etapes()}`);
+      else if (e === 'bloquee') message('Autorise les notifications de ce site dans les réglages de ton téléphone.');
+      else if (e === 'active') { await arreterAlertes(); message('Alertes arrêtées.'); }
+      else if (await activerAlertes()) { if (!b.closest('[data-alertes]')) fermerFenetres(); message('C’est bon, tu seras prévenu.'); } else message('Sans ton accord, ce téléphone ne peut pas recevoir d’alertes.');
+    } catch (err) { message(err.constructor === Error ? err.message : 'Les alertes n’ont pas pu s’activer sur ce téléphone.'); }
+    b.disabled = false; montrerAlertes();
+  },
+  newsletter: () => fenetre('Les nouvelles par email', html`<form class="formulaire" data-envoi="newsletter"><label>Ton adresse email<input name="EMAIL" type="email" required autocomplete="email" value="${moi().contact.includes('@') ? moi().contact : ''}"></label><button class="btn btn--vert btn--gros">Je m’inscris</button><p class="retour" role="status"></p><p class="note">Désinscription en un clic.</p></form>`),
   calendrier({ id }) {
     const e = evenement(id), z = (m) => m.replace(/[-:]/g, '') + '00';
     const google = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(e.titre)}&dates=${z(e.debut)}/${z(finDe(e))}&ctz=Europe/Paris&location=${encodeURIComponent(lieuComplet(e))}&details=${encodeURIComponent(adressePartage(e))}`;
@@ -121,39 +151,39 @@ export const ACTIONS = {
   'partager-don': () => partager({ titre: 'Soutenir Jouer et Planter', texte: 'Je soutiens Jouer et Planter : des fêtes de village gratuites, des graines pour chacun et des plantations. Chaque don devient une graine de bonheur.', url: HELLOASSO }),
   'partager-appli': () => partager({ titre: 'L’appli Jouer et Planter', texte: 'Les fêtes, la carte des villages et les nouvelles de Jouer et Planter sont dans l’appli.', url: `${SITE}/app/` }),
   stand: () => stand(),
-  'jai-donne'() { if (garde(changer((m) => { m.dons.push(aujourdhui()); }))) { accord(); message('Merci ! Votre fleur est plantée.', { action: () => { location.hash = '#/moi'; }, libelle: 'La voir' }); } },
-  planter: ({ id }) => formulairePlante(id && plante(id)),
-  arroser({ id }) { changer((m) => { m.plantations.find((p) => p.id === id).arroseLe = aujourdhui(); }); note(6); note(4, 0.12); message('Glou glou, merci !'); },
-  grandir({ id }) { const n = Math.min(ETAPES.length - 1, etape(plante(id)) + 1); changer((m) => { m.plantations.find((p) => p.id === id).etape = ETAPES[n].id; }); accord(); message(n === 3 ? 'Bravo pour la récolte !' : 'Belle pousse !'); },
-  'repondre-besoin'({ id }) { const b = donnees().besoins.find((x) => x.id === id); ecrire(`Je peux aider : ${b.titre}`, `Bonjour,\n\nJe peux aider pour « ${b.titre} ».\nCe que je propose : \n\n${moi().prenom || ''}`.trim()); },
-  'proposer-aide': () => ecrire('Je propose mon aide', `Bonjour,\n\nVoici ce que je peux prêter, donner ou faire : \n\n${moi().prenom || ''}`.trim()),
-  async effacer() { if (await confirmer('Tout effacer ?', 'Tes événements, tes plantations, tes fleurs et ton prénom seront effacés de ce téléphone.', 'Tout effacer')) { toutEffacer(); message('C’est effacé.'); } },
-  async installer() {
-    if (invite) { const i = invite; invite = null; i.prompt(); return; }
-    fenetre('Installer l’appli', iOS() ? html`<ol class="etapes"><li>Ouvre cette page dans Safari.</li><li>Touche le bouton Partager ${icone('partage')} en bas de l’écran.</li><li>Choisis « Sur l’écran d’accueil ».</li></ol>` : html`<ol class="etapes"><li>Ouvre le menu de ton navigateur (les trois points).</li><li>Choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».</li></ol>`);
+  'repondre-besoin'({ id }) { const b = donnees().besoins.find((x) => x.id === id); proposer(b.titre, 'Je peux aider'); },
+  'proposer-aide': () => proposer('', 'Prêter ou donner'),
+  async effacer() {
+    if (!(await confirmer('Effacer mes informations ?', 'Ton nom, tes coordonnées et ta liste d’événements seront effacés de ce téléphone. Pour annuler une inscription, touche plutôt « Je ne viens plus » sur l’événement.', 'Effacer'))) return;
+    toutEffacer(); message('C’est effacé.');
   },
-  async alertes() {
-    const r = await alertesPossibles(); if (!r) return;
-    const actif = (await r.periodicSync.getTags()).includes('nouvelles');
-    if (actif) { await r.periodicSync.unregister('nouvelles'); message('Alertes arrêtées.'); } else {
-      if ((await Notification.requestPermission()) !== 'granted') return message('Les notifications sont bloquées dans les réglages de ton téléphone.');
-      try { await r.periodicSync.register('nouvelles', { minInterval: 12 * 3600 * 1000 }); message('Alertes activées. Ton téléphone vérifie de temps en temps s’il y a du nouveau.'); } catch { message('Installe d’abord l’appli sur ton écran d’accueil, puis réessaie.'); }
-    }
-    montrerAlertes();
-  },
+  async installer() { if (invite) { const i = invite; invite = null; i.prompt(); return; } fenetre('Installer l’appli', etapes()); },
 };
+function proposer(titre, nom) {
+  fenetre(nom, html`${titre && html`<p class="rappel"><b>${titre}</b></p>`}${formulaire('besoin', html`${!titre && html`<label>Qu’est ce que tu proposes ?<input name="besoin" required maxlength="200" placeholder="dix tables, un camion…"></label>`}${titre && html`<input type="hidden" name="besoin" value="${titre}">`}${coordonnees()}<label>Un détail <small>facultatif</small><textarea name="mot" rows="2" placeholder="quand, où, combien"></textarea></label>`)}`);
+}
 
-const lignes = (paires) => paires.filter(([, v]) => v && (!Array.isArray(v) || v.length)).map(([n, v]) => `${n} : ${Array.isArray(v) ? v.join(', ') : v}`).join('\n');
-const lire = (f, n) => (f.get(n) || '').trim();
+const SUJETS = { benevole: 'Je veux être bénévole', commune: 'Une fête dans mon village', artiste: 'Jouer avec vous', besoin: 'Je peux aider', message: 'Un message' };
+const LIBELLES = { besoin: 'Pour', nom: 'Nom', contact: 'Me joindre', commune: 'Commune', envies: 'Ce qui me plairait', art: 'Mon art', lien: 'Lien' };
+const nomChamp = (x) => x.closest('label').firstChild.textContent.trim();
 
 export const ENVOIS = {
-  benevole(form) {
-    const f = new FormData(form), e = form.dataset.evenement && evenement(form.dataset.evenement);
-    ecrire(e ? `Bénévole pour ${e.titre}` : 'Je veux être bénévole', `Bonjour,\n\n${e ? `Je veux aider pour « ${e.titre} », le ${dateLongue(e.debut).toLowerCase()} à ${e.commune}.` : 'Je veux devenir bénévole.'}\n\n${lignes([['Nom', lire(f, 'nom')], ['Commune', lire(f, 'commune')], ['J’aimerais', f.getAll('envies')], ['Disponible', f.getAll('quand')]])}${lire(f, 'mot') ? `\n\n${lire(f, 'mot')}` : ''}`);
+  async demande(form) {
+    const f = new FormData(form), type = form.dataset.type, retour = $('.retour', form), b = $('button:not([type])', form), d = {};
+    for (const k of new Set(f.keys())) { const v = f.getAll(k).map((x) => x.trim()).filter(Boolean); d[k] = k === 'envies' ? v : v.join(', '); }
+    retour.textContent = '';
+    const manque = $$('[required]', form).find((x) => !x.value.trim());
+    if (manque) { retour.textContent = `Il manque « ${nomChamp(manque)} ».`; manque.focus(); return; }
+    if (!direct()) return ecrire(SUJETS[type], `Bonjour,\n\n${Object.entries(LIBELLES).filter(([k]) => d[k]?.length).map(([k, n]) => `${n} : ${Array.isArray(d[k]) ? d[k].join(', ') : d[k]}`).join('\n')}${d.mot ? `\n\n${d.mot}` : ''}`);
+    b.disabled = true;
+    try {
+      await envoyer({ action: 'demande', type, ...d });
+      changer((m) => { m.nom = d.nom; m.contact = d.contact; if (d.commune) m.commune = d.commune; }, { silencieux: true });
+      fermerFenetres();
+      if (!form.closest('dialog')) location.hash = '#/aider';
+      setTimeout(() => fenetre('C’est envoyé, merci !', html`<p>L’équipe a reçu ton message. Elle te répondra au contact que tu as laissé : <b>${d.contact}</b>.</p><div class="pile"><button type="button" class="btn btn--vert" data-action="prevenir">${icone('cloche')} Être prévenu des prochaines dates</button><button type="button" class="btn btn--clair" data-fermer>Fermer</button></div>`), 60);
+    } catch (e) { retour.textContent = e.message; b.disabled = false; }
   },
-  artiste(form) { const f = new FormData(form); ecrire('Jouer avec Jouer et Planter', `Bonjour,\n\nJ’aimerais jouer avec l’association.\n\n${lignes([['Nom', lire(f, 'nom')], ['Commune', lire(f, 'commune')], ['Mon art', lire(f, 'art')], ['Lien', lire(f, 'lien')]])}${lire(f, 'mot') ? `\n\n${lire(f, 'mot')}` : ''}`); },
-  commune(form) { const f = new FormData(form); ecrire(`Ma commune veut une fête : ${lire(f, 'commune')} (${lire(f, 'departement')})`, `${lignes([['Commune', lire(f, 'commune')], ['Département', lire(f, 'departement')], ['Nom', lire(f, 'nom')], ['Je suis', lire(f, 'role')]])}\n\nPourquoi notre commune :\n${lire(f, 'mot')}`.trim()); },
-  prenom(form) { if (garde(changer((m) => { m.prenom = lire(new FormData(form), 'prenom').slice(0, 40); }))) message('Enregistré.'); },
   async newsletter(form) {
     const retour = $('.retour', form), b = $('button', form), f = new FormData(form);
     f.append('email_address_check', ''); f.append('locale', 'fr'); f.append('html_type', 'simple');

@@ -10,7 +10,8 @@ const sur = (v) => {
   return String(v).replace(/[&<>"']/g, (c) => ECHAPPE[c]);
 };
 /** Gabarit : toute valeur est neutralisée, sauf si elle vient déjà de `html`. */
-export const html = (morceaux, ...valeurs) => new Brut(morceaux.reduce((s, m, i) => s + m + (i < valeurs.length ? sur(valeurs[i]) : ''), ''));
+const insecable = (m) => m.replace(/ ([?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+export const html = (morceaux, ...valeurs) => new Brut(morceaux.reduce((s, m, i) => s + insecable(m) + (i < valeurs.length ? sur(valeurs[i]) : ''), ''));
 
 export const $ = (s, d = document) => d.querySelector(s);
 export const $$ = (s, d = document) => [...d.querySelectorAll(s)];

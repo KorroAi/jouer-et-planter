@@ -1,12 +1,13 @@
 // Espace équipe : tout ce qui est publié ici arrive sur le site et dans l'appli.
-import { $, $$, aujourdhui, confirmer, copier, dateLongue, dateSimple, fleur, heure, html, icone, lieuComplet, message, partager, passe, simplifier } from './noyau.js';
+import { $, $$, aujourdhui, brut, confirmer, copier, dateLongue, dateSimple, fenetre, fleur, heure, html, icone, lieuComplet, message, nombre, partager, passe, pluriel, simplifier } from './noyau.js';
 import { donnees, installer, lireEnLigne } from './donnees.js';
 import { BESOINS, TYPES, adressePartage } from './vues.js';
 import { chargerLeaflet, fondDeCarte, pointFleur } from './carte.js';
 import { stand } from './actions.js';
+import { abonnementActuel, abonner, etatAlertes, lireLien } from './lien.js';
 
 const API = '/api/admin/';
-let session = null, frais = null, dernier = null;
+let session = null, frais = null, dernier = null, boite = null;
 
 async function demander(corps) {
   let r, j;
@@ -32,7 +33,7 @@ async function suivre(maj) {
 function bandeau() {
   const z = $('#suivi'); if (!z || !dernier) return;
   z.className = `suivi ${dernier.enLigne ? 'suivi--ok' : ''}`; z.hidden = false;
-  z.innerHTML = html`<p>${dernier.enLigne ? icone('coche') : html`<i class="tourne"></i>`}<span><b>${dernier.texte}</b>${dernier.enLigne ? 'En ligne sur le site et dans l’appli.' : dernier.lent ? 'C’est enregistré, mais la mise en ligne prend plus de temps que d’habitude. Vérifie dans quelques minutes.' : 'Mise en ligne en cours, environ une minute.'}</span></p>
+  z.innerHTML = html`<p>${dernier.enLigne ? icone('coche') : html`<i class="tourne"></i>`}<span><b>${dernier.texte}</b>${dernier.prevenus > 0 && `${pluriel(dernier.prevenus, 'téléphone prévenu', 'téléphones prévenus')}. `}${dernier.enLigne ? 'En ligne sur le site et dans l’appli.' : dernier.lent ? 'C’est enregistré, mais la mise en ligne prend plus de temps que d’habitude. Vérifie dans quelques minutes.' : 'Mise en ligne en cours, environ une minute.'}</span></p>
   ${dernier.element && html`<div class="boutons"><button type="button" class="btn btn--petit btn--vert" data-partage>${icone('message')} Partager sur WhatsApp</button><button type="button" class="btn btn--petit btn--clair" data-texte>${icone('copier')} Copier pour la newsletter</button>${dernier.type === 'evenement' && html`<button type="button" class="btn btn--petit btn--clair" data-code-evenement>${icone('qr')} Affiche à scanner</button>`}</div>`}`;
   const e = dernier.element; if (!e) return;
   const texte = dernier.type === 'evenement' ? `${e.titre}\n${dateLongue(e.debut)} à ${heure(e.debut)}\n${lieuComplet(e)}${e.description ? `\n\n${e.description.replace(/\*\*|## /g, '')}` : ''}` : `${e.titre}\n\n${(e.corps || e.resume).replace(/\*\*|## /g, '')}`;
@@ -40,7 +41,7 @@ function bandeau() {
   $('[data-texte]', z).onclick = () => copier(`${texte}\n\n${adressePartage(e)}`, 'Copié ! Colle le dans Brevo.');
   const q = $('[data-code-evenement]', z); if (q) q.onclick = () => stand('perso', { nom: 'Événement', titre: e.titre, texte: `${dateLongue(e.debut)} à ${heure(e.debut)}, ${e.commune}`, url: adressePartage(e) });
 }
-function publie(texte, maj, type, element) { dernier = { texte, maj, type, element, enLigne: false }; suivre(maj); }
+function publie(texte, maj, type, element, prevenus = 0) { dernier = { texte, maj, type, element, prevenus, enLigne: false }; suivre(maj); }
 
 /* ---------- Petits outils de formulaire ---------- */
 const champ = (nom, libelle, valeur = '', attributs = {}) => html`<label>${libelle}<input name="${nom}" value="${valeur}" ${Object.entries(attributs).map(([k, v]) => html` ${k}="${v}"`)}></label>`;
@@ -72,6 +73,8 @@ function brancherPhoto(form, etat) {
   retirer.onclick = () => { etat.image = null; etat.photo = ''; vue.textContent = ''; retirer.hidden = true; };
 }
 
+/** Les noms officiels ont des tirets, pas les textes de l'association. */
+const sansTiret = (t) => t.replace(/-/g, ' ').replace(/'/g, '’');
 /** Recherche de commune (service public geo.api.gouv.fr) et point déplaçable sur une petite carte. */
 function brancherLieu(form, etat, nom, surChoix) {
   const bloc = $('.champ-lieu', form), champNom = form.elements[nom], liste = $('.propositions', bloc), zone = $('.mini-carte', bloc), info = $('[data-position]', bloc);
@@ -91,9 +94,9 @@ function brancherLieu(form, etat, nom, surChoix) {
     if (q.length < 2) return fermer();
     minuterie = setTimeout(async () => {
       try {
-        const r = await fetch(`https://geo.api.gouv.fr/communes?nom=${encodeURIComponent(q)}&fields=nom,centre,departement&boost=population&limit=6`), c = await r.json();
+        const r = await fetch(`https://geo.api.gouv.fr/communes?nom=${encodeURIComponent(q.replace(/’/g, "'"))}&fields=nom,centre,departement&boost=population&limit=6`), c = await r.json();
         if (t !== tour || !Array.isArray(c)) return;
-        liste.innerHTML = html`${c.filter((x) => x.centre).map((x) => html`<li><button type="button" data-nom="${x.nom}" data-lat="${x.centre.coordinates[1]}" data-lng="${x.centre.coordinates[0]}"><b>${x.nom}</b> ${x.departement?.nom}</button></li>`)}`;
+        liste.innerHTML = html`${c.filter((x) => x.centre).map((x) => html`<li><button type="button" data-nom="${sansTiret(x.nom)}" data-lat="${x.centre.coordinates[1]}" data-lng="${x.centre.coordinates[0]}"><b>${sansTiret(x.nom)}</b> ${sansTiret(x.departement?.nom || '')}</button></li>`)}`;
         liste.hidden = !liste.children.length;
       } catch { fermer(); }
     }, 250);
@@ -144,16 +147,106 @@ function ecranConnexion() {
 }
 
 const bouton = (h, i, t, s) => html`<li><a href="#/equipe/${h}">${icone(i)}<span><b>${t}</b>${s}</span></a></li>`;
+const tuile = (h, i, t, s) => html`<li><a class="tuile" href="#/equipe/${h}">${icone(i)}<b>${t}</b><span>${s}</span></a></li>`;
+
+/* ---------- Boîte : inscriptions et demandes ---------- */
+async function lireBoite(corps = { action: 'boite' }) { const a = await abonnementActuel(); boite = await demander({ endpoint: a?.endpoint, ...corps }); return boite; }
+const totaux = (l = []) => ({ personnes: l.reduce((s, x) => s + x.personnes, 0), aides: l.filter((x) => x.aide).length, places: l.reduce((s, x) => s + (x.trajet === 'propose' ? x.places : 0), 0), cherchent: l.filter((x) => x.trajet === 'cherche').reduce((s, x) => s + x.personnes, 0) });
+const estMail = (c) => c.includes('@');
+/** 06 12 34 56 78 devient 33612345678, le format attendu par WhatsApp. */
+const international = (c) => { const n = c.replace(/\D/g, ''); return c.trim().startsWith('+') ? n : n.startsWith('00') ? n.slice(2) : n.startsWith('0') ? `33${n.slice(1)}` : n; };
+const joindre = (c, sujet) => c && (estMail(c)
+  ? html`<a class="btn btn--petit btn--vert" href="mailto:${c}?subject=${encodeURIComponent(sujet)}">${icone('email')} Répondre</a>`
+  : html`<a class="btn btn--petit btn--vert" href="tel:${c.replace(/[^\d+]/g, '')}">${icone('telephone')} Appeler</a><a class="btn btn--petit btn--clair" href="https://wa.me/${international(c)}" ${brut('target="_blank" rel="noopener"')}>${icone('message')} WhatsApp</a><a class="btn btn--petit btn--clair" href="sms:${c.replace(/[^\d+]/g, '')}">SMS</a>`);
+const leJour = (iso) => dateSimple(new Date(iso).toLocaleDateString('sv'));
+const chargement = html`<p role="status">Chargement…</p>`;
+const inactif = html`<div class="attente-date"><div><h2>Les inscriptions ne sont pas encore activées</h2><p>En branchant la mémoire de l’appli dans Vercel, tu reçois ici les « J’y vais », les bénévoles et les messages, et tu peux envoyer des alertes. C’est gratuit et la marche à suivre est dans APPLI.md.</p></div></div>`;
+
 function tableau() {
-  const d = frais || donnees(), n = (x, un, plusieurs) => (x ? `${x} ${x > 1 ? plusieurs : un}` : 'Aucun pour le moment');
+  const d = frais || donnees(), avenir = d.evenements.filter((e) => !passe(e) && e.statut !== 'annule');
   return {
     titre: `Bonjour ${session.nom}`, retour: '#/moi', corps: html`<div class="page etroit"><div id="suivi" class="suivi" role="status" hidden></div>
-  <h2>Publier</h2><ul class="liens liens--grands">${bouton('evenement/nouveau', 'agenda', 'Un événement', 'Fête, plantation, artistes de rue')}${bouton('actu/nouveau', 'message', 'Une nouvelle', 'Avec une photo si tu veux')}${bouton('passage', 'note', 'Un passage d’artistes', 'La ville et les sachets donnés, les compteurs suivent')}${bouton('besoin/nouveau', 'gens', 'Un besoin', 'Matériel, transport, coup de main')}</ul>
-  <h2>Mettre à jour</h2><ul class="liens">${bouton('collecte', 'coeur', 'La collecte de dons', d.campagne ? d.campagne.titre : 'Fixer un objectif et suivre la jauge')}${bouton('annonce', 'cloche', 'L’annonce du moment', d.annonce ? d.annonce.texte : 'Un bandeau en haut de l’accueil')}${bouton('chiffres', 'pousse', 'Les chiffres', d.chiffres.map((c) => c.nombre).join(', '))}
-  ${bouton('liste/evenement', 'agenda', 'Les événements', n(d.evenements.length, 'événement', 'événements'))}${bouton('liste/actu', 'message', 'Les nouvelles', n(d.actus.length, 'nouvelle', 'nouvelles'))}${bouton('liste/lieu', 'carte', 'Les lieux de la carte', n(d.lieux.length, 'lieu', 'lieux'))}${bouton('liste/besoin', 'gens', 'Les besoins', n(d.besoins.length, 'besoin', 'besoins'))}</ul>
+  <section id="boite">${boite ? resume(avenir) : chargement}</section>
+  <section><h2>Publier</h2><ul class="tuiles">${tuile('evenement/nouveau', 'agenda', 'Un événement', 'Une date dans l’agenda')}${tuile('actu/nouveau', 'photo', 'Une nouvelle', 'Texte et photo')}${tuile('besoin/nouveau', 'gens', 'Un besoin', 'Matériel, coup de main')}${tuile('passage', 'note', 'Un passage d’artistes', 'Carte et compteurs')}</ul></section>
+  <section><h2>Modifier</h2><ul class="liens">${bouton('liste/evenement', 'agenda', 'Les événements', pluriel(d.evenements.length, 'événement', 'événements'))}${bouton('liste/actu', 'message', 'Les nouvelles', pluriel(d.actus.length, 'nouvelle', 'nouvelles'))}${bouton('liste/besoin', 'gens', 'Les besoins', pluriel(d.besoins.length, 'besoin', 'besoins'))}
+  ${bouton('collecte', 'coeur', 'La collecte de dons', d.campagne ? d.campagne.titre : 'Fixer un objectif')}${bouton('annonce', 'cloche', 'Le bandeau de l’accueil', d.annonce ? d.annonce.texte : 'Vide pour le moment')}${bouton('chiffres', 'pousse', 'Les chiffres', d.chiffres.map((c) => c.nombre).join(', '))}${bouton('liste/lieu', 'carte', 'Les lieux de la carte', pluriel(d.lieux.length, 'lieu', 'lieux'))}</ul></section>
   <p class="boutons"><button type="button" class="btn btn--clair" id="sortir">Se déconnecter</button></p></div>`,
-    apres(el) { bandeau(); $('#sortir', el).onclick = async () => { try { await demander({ action: 'deconnexion' }); session = null; frais = null; dernier = null; aller(''); } catch (e) { message(e.message); } }; },
+    apres(el) {
+      let parti = false; bandeau();
+      const brancher = async () => {
+        const z = $('#equipe-alerte', el), b = z && $('button', z); if (!z) return;
+        const possible = await etatAlertes(); if (parti) return;
+        z.hidden = !['possible', 'active'].includes(possible); b.setAttribute('aria-pressed', String(boite.alerteEquipe));
+        b.onclick = async () => {
+          b.disabled = true;
+          try { const a = await abonner(); if (!a) message('Autorise les notifications pour être prévenu.'); else { await lireBoite({ action: 'alerte-equipe', abonnement: a.toJSON(), actif: !boite.alerteEquipe }); b.setAttribute('aria-pressed', String(boite.alerteEquipe)); message(boite.alerteEquipe ? 'Tu seras prévenu à chaque inscription et à chaque demande.' : 'Tu ne seras plus prévenu.'); } } catch (e) { message(e.message); }
+          b.disabled = false;
+        };
+      };
+      if (boite) brancher();
+      lireLien().then(() => lireBoite()).then(() => { if (!parti) { $('#boite', el).innerHTML = html`${resume(avenir)}`; brancher(); } }).catch((e) => { if (!parti && !boite) $('#boite', el).innerHTML = html`<p>${e.message}</p>`; });
+      $('#sortir', el).onclick = async () => { try { await demander({ action: 'deconnexion' }); session = null; frais = null; dernier = null; boite = null; aller(''); } catch (e) { message(e.message); } };
+      return () => { parti = true; };
+    },
   };
+}
+function resume(avenir) {
+  if (!boite.actif) return inactif;
+  const neuves = boite.demandes.filter((x) => !x.fait).length;
+  return html`<h2>À suivre</h2><ul class="liens">
+  <li><a href="#/equipe/demandes">${icone('email')}<span><b>Demandes et messages</b>${neuves ? `${neuves} à traiter` : 'Tout est traité'}</span><i class="pastille ${!neuves && 'pastille--calme'}">${neuves}</i></a></li>
+  ${avenir.slice(0, 4).map((e) => { const n = totaux(boite.inscrits[e.id]); return html`<li><a href="#/equipe/inscrits/${e.id}">${icone('gens')}<span><b>${e.titre}</b>${dateSimple(e.debut)}${n.aides > 0 && `, ${pluriel(n.aides, 'coup de main', 'coups de main')}`}</span><i class="pastille pastille--calme">${nombre(n.personnes)}</i></a></li>`; })}
+  <li><a href="#/equipe/alerte">${icone('cloche')}<span><b>Envoyer une alerte</b>${pluriel(boite.abonnes, 'téléphone abonné', 'téléphones abonnés')}</span></a></li>
+  <li id="equipe-alerte" hidden><button type="button">${icone('telephone')}<span><b>Me prévenir ici</b>À chaque inscription et demande</span><i class="bascule" aria-hidden="true"></i></button></li></ul>`;
+}
+
+/** Un écran qui a besoin de la boîte : il l'affiche tout de suite s'il la connaît, puis la met à jour. */
+function avecBoite(titre, dessiner, brancher) {
+  return {
+    titre, retour: '#/equipe', corps: html`<div class="page etroit" id="zone">${boite ? dessiner() : chargement}</div>`,
+    apres(el) {
+      let parti = false; const z = $('#zone', el), refaire = () => { if (!parti) z.innerHTML = html`${boite.actif ? dessiner() : inactif}`; };
+      z.addEventListener('click', (e) => brancher(e, async (corps) => { try { await lireBoite(corps); refaire(); } catch (err) { message(err.message); } }));
+      lireBoite().then(refaire).catch((e) => { if (!parti && !boite) z.innerHTML = html`<p>${e.message}</p>`; });
+      return () => { parti = true; };
+    },
+  };
+}
+const GENRES = { benevole: 'Veut être bénévole', commune: 'Veut une fête dans son village', artiste: 'Veut jouer avec nous', besoin: 'Peut aider', message: 'Message' };
+const ficheDemande = (x) => html`<li class="fiche-demande ${x.fait && 'fiche-demande--fait'}"><div><p class="besoin__type">${GENRES[x.type]}, le ${leJour(x.le)}</p><h3>${x.nom}${x.commune && `, ${x.commune}`}</h3></div>
+  ${[x.besoin, x.envies, x.art].filter(Boolean).map((y) => html`<p><b>${y}</b></p>`)}${x.mot && html`<p style="white-space:pre-wrap">${x.mot}</p>`}${x.lien && html`<p><a href="${x.lien}" ${brut('target="_blank" rel="noopener noreferrer"')}>${x.lien}</a></p>`}<p>${x.contact}</p>
+  <div class="boutons">${joindre(x.contact, 'Jouer et Planter')}<button type="button" class="btn btn--petit btn--clair" data-fait="${x.id}" data-etat="${x.fait ? '' : 'oui'}">${x.fait ? 'Remettre à traiter' : html`${icone('coche')} Traité`}</button><button type="button" class="rond" data-jeter="${x.id}" aria-label="Supprimer la demande de ${x.nom}">${icone('poubelle')}</button></div></li>`;
+const demandes = () => avecBoite('Demandes et messages', () => {
+  const a = boite.demandes.filter((x) => !x.fait), f = boite.demandes.filter((x) => x.fait);
+  return html`${a.length ? html`<h2 class="cache">À traiter</h2><ul class="fiches">${a.map(ficheDemande)}</ul>` : html`<div class="vide">${fleur(['#4e9b24'], { tige: 46 })}<h2>Tout est traité</h2><p>Les bénévoles, les villages, les artistes et les messages arrivent ici.</p></div>`}
+  ${f.length > 0 && html`<details class="plus"><summary>Déjà traitées (${f.length})${icone('plus')}</summary><ul class="fiches">${f.map(ficheDemande)}</ul></details>`}`;
+}, async (e, faire) => {
+  const f = e.target.closest('[data-fait]'), j = e.target.closest('[data-jeter]');
+  if (f) { f.disabled = true; faire({ action: 'demande', id: f.dataset.fait, fait: f.dataset.etat === 'oui' }); }
+  if (j && await confirmer('Supprimer cette demande ?', 'Elle sera effacée pour toute l’équipe.', 'Supprimer')) faire({ action: 'demande', id: j.dataset.jeter, effacer: true });
+});
+
+function inscrits(id) {
+  const e = (frais || donnees()).evenements.find((x) => x.id === id);
+  if (!e) return { titre: 'Introuvable', retour: '#/equipe', corps: html`<div class="page"><p>Cet événement n’existe plus.</p></div>` };
+  const l = () => boite.inscrits[id] || [];
+  const fiche = (x) => html`<li class="fiche-demande"><div><h3>${x.nom}${x.personnes > 1 && `, à ${x.personnes}`}</h3>${x.aide && html`<p>${icone('coche')} Donne un coup de main</p>`}${x.trajet === 'propose' && html`<p>Propose ${pluriel(x.places, 'place', 'places')} depuis ${x.commune}</p>`}${x.trajet === 'cherche' && html`<p>Cherche une place depuis ${x.commune}</p>`}${x.contact && html`<p>${x.contact}</p>`}</div>
+    <div class="boutons">${joindre(x.contact, e.titre)}<button type="button" class="rond" data-jeter="${x.id}" aria-label="Retirer ${x.nom}">${icone('poubelle')}</button></div></li>`;
+  return avecBoite(e.titre, () => {
+    const n = totaux(l()), utiles = l().filter((x) => x.aide || x.trajet !== 'seul'), autres = l().filter((x) => !x.aide && x.trajet === 'seul');
+    return html`<div class="bilan"><div><b>${nombre(n.personnes)}</b>${n.personnes > 1 ? 'personnes' : 'personne'}</div><div><b>${n.aides}</b>${n.aides > 1 ? 'coups de main' : 'coup de main'}</div><div><b>${n.places}</b>${n.places > 1 ? 'places proposées' : 'place proposée'}</div><div><b>${n.cherchent}</b>sans voiture</div></div>
+    ${l().length ? html`<div class="boutons"><button type="button" class="btn btn--vert" data-tous>${icone('email')} Écrire aux inscrits</button><button type="button" class="btn btn--clair" data-liste>${icone('copier')} Copier la liste</button></div>
+    ${utiles.length > 0 && html`<section><h2>Coups de main et trajets</h2><ul class="fiches">${utiles.map(fiche)}</ul></section>`}${autres.length > 0 && html`<section><h2>Ils viennent</h2><ul class="fiches">${autres.map(fiche)}</ul></section>`}`
+    : html`<div class="vide">${fleur(['#fd9a08'], { tige: 46 })}<h2>Personne pour le moment</h2><p>Partage l’événement pour recevoir les premières réponses.</p></div>`}<p><a href="#/equipe/evenement/${id}">Modifier l’événement</a></p>`;
+  }, async (x, faire) => {
+    const j = x.target.closest('[data-jeter]');
+    if (j && await confirmer('Retirer cette inscription ?', 'La personne ne sera plus comptée.', 'Retirer')) faire({ action: 'desinscrire', evenement: id, id: j.dataset.jeter });
+    if (x.target.closest('[data-liste]')) copier(l().map((y) => [y.nom, y.personnes > 1 && `à ${y.personnes}`, y.aide && 'coup de main', y.trajet === 'propose' && `${pluriel(y.places, 'place', 'places')} depuis ${y.commune}`, y.trajet === 'cherche' && `cherche une place depuis ${y.commune}`, y.contact].filter(Boolean).join(', ')).join('\n'), 'Liste copiée.');
+    if (x.target.closest('[data-tous]')) {
+      const mails = l().map((y) => y.contact).filter((c) => c && estMail(c)), tels = l().map((y) => y.contact).filter((c) => c && !estMail(c));
+      fenetre('Écrire aux inscrits', html`<p>Pour une information urgente, modifie l’événement et coche « Prévenir » : toutes les personnes inscrites qui ont activé les alertes la reçoivent.</p><div class="pile">${mails.length > 0 && html`<a class="btn btn--vert" href="mailto:?bcc=${mails.join(',')}&subject=${encodeURIComponent(e.titre)}">${icone('email')} Email à ${pluriel(mails.length, 'personne', 'personnes')}</a>`}${tels.length > 0 && html`<button type="button" class="btn btn--clair" data-tels>${icone('copier')} Copier ${pluriel(tels.length, 'numéro', 'numéros')}</button>`}${!mails.length && !tels.length && html`<p>Personne n’a laissé de contact.</p>`}</div>`, { apres: (d) => { const b = $('[data-tels]', d); if (b) b.onclick = () => copier(tels.join(', '), 'Numéros copiés.'); } });
+    }
+  });
 }
 
 function liste(type) {
@@ -167,17 +260,19 @@ function liste(type) {
   };
 }
 
+const prevenir = (libelle, coche) => boite?.actif && html`<label class="coche"><input type="checkbox" name="prevenir" ${coche && html`checked`}> ${libelle}</label>`;
 const FORMULAIRES = {
-  evenement: (e) => html`${champ('titre', 'Titre', e.titre, { required: '', maxlength: 120 })}${choix('type', 'Type', Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [k, t.nom])), e.type || 'fete')}
-    <div class="deux">${champ('debut', 'Début', e.debut, { type: 'datetime-local', required: '' })}${champ('fin', 'Fin (si tu la connais)', e.fin, { type: 'datetime-local' })}</div>
-    ${champLieu(e, 'Commune', 'commune')}${champ('lieu', 'Lieu exact', e.lieu, { maxlength: 160, placeholder: 'Place du village, salle des fêtes…' })}${zoneTexte('description', 'Description', e.description, 6, 'Une ligne vide sépare les paragraphes.')}${champ('apporter', 'À apporter', e.apporter, { maxlength: 600, placeholder: 'une chaise, un instrument…' })}${champ('inscription', 'Lien d’inscription', e.inscription, { type: 'url', placeholder: 'https://' })}${champPhoto(e)}
-    ${e.id && html`<label class="coche"><input type="checkbox" name="annule" ${e.statut === 'annule' && html`checked`}> Cet événement est annulé</label>`}`,
-  actu: (e) => html`${champ('titre', 'Titre', e.titre, { required: '', maxlength: 140 })}${champ('date', 'Date', e.date || aujourdhui(), { type: 'date', required: '' })}${zoneTexte('resume', 'En une phrase ou deux', e.resume, 2)}${zoneTexte('corps', 'Texte complet', e.corps, 10, 'Une ligne vide sépare les paragraphes. ## au début d’une ligne fait un titre. **mot** met en gras.')}${champPhoto(e)}`,
+  evenement: (e) => html`${champ('titre', 'Titre', e.titre, { required: '', maxlength: 120, placeholder: 'Grande fête de village' })}${choix('type', 'Type', Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [k, t.nom])), e.type || 'fete')}
+    ${champ('debut', 'Quand ?', e.debut, { type: 'datetime-local', required: '' })}${champLieu(e, 'Commune', 'commune')}${champ('lieu', 'Lieu exact', e.lieu, { maxlength: 160, placeholder: 'Place du village, salle des fêtes…' })}${zoneTexte('description', 'Description', e.description, 5, 'Le programme, en quelques lignes')}${champPhoto(e)}
+    <details class="plus" ${(e.fin || e.apporter || e.inscription) && html`open`}><summary>Plus de détails${icone('plus')}</summary><div class="formulaire">${champ('fin', 'Fin', e.fin, { type: 'datetime-local' })}${champ('apporter', 'À apporter', e.apporter, { maxlength: 600, placeholder: 'une chaise, un instrument…' })}${champ('inscription', 'Lien de réservation', e.inscription, { type: 'url', placeholder: 'https://' })}</div></details>
+    ${e.id && html`<label class="coche"><input type="checkbox" name="annule" ${e.statut === 'annule' && html`checked`}> Cet événement est annulé</label>`}${prevenir(e.id ? 'Prévenir les personnes inscrites de ce changement' : 'Prévenir les téléphones abonnés', !e.id)}`,
+  actu: (e) => html`${champ('titre', 'Titre', e.titre, { required: '', maxlength: 140 })}${champ('date', 'Date', e.date || aujourdhui(), { type: 'date', required: '' })}${zoneTexte('resume', 'En une phrase ou deux', e.resume, 2)}${zoneTexte('corps', 'Texte complet', e.corps, 10, 'Une ligne vide sépare les paragraphes. ## au début d’une ligne fait un titre. **mot** met en gras.')}${champPhoto(e)}${!e.id && prevenir('Prévenir les téléphones abonnés', true)}`,
   lieu: (e, d) => html`${champLieu(e, 'Ville ou village', 'nom')}<fieldset><legend>Ce qui s’y est passé</legend><div class="cases">${Object.entries(d.categories).map(([k, c]) => html`<label><input type="checkbox" name="cat" value="${k}" ${e.cat?.includes(k) && html`checked`}><span>${c.nom}</span></label>`)}</div></fieldset>`,
-  besoin: (e) => html`${champ('titre', 'Ce qu’on cherche', e.titre, { required: '', maxlength: 120, placeholder: 'Dix tables pliantes' })}${choix('type', 'Type', BESOINS, e.type || 'materiel')}${champ('commune', 'Où ?', e.commune, { maxlength: 100 })}${zoneTexte('texte', 'Précisions', e.texte, 3)}${e.id && html`<label class="coche"><input type="checkbox" name="trouve" ${e.trouve && html`checked`}> C’est trouvé !</label>`}`,
+  besoin: (e) => html`${champ('titre', 'Ce qu’on cherche', e.titre, { required: '', maxlength: 120, placeholder: 'Dix tables pliantes' })}${choix('type', 'Type', BESOINS, e.type || 'materiel')}${champ('commune', 'Où ?', e.commune, { maxlength: 100 })}${zoneTexte('texte', 'Précisions', e.texte, 3)}${e.id && html`<label class="coche"><input type="checkbox" name="trouve" ${e.trouve && html`checked`}> C’est trouvé !</label>`}${!e.id && prevenir('Prévenir les téléphones abonnés', false)}`,
 };
 function lireFormulaire(type, form, etat, ancien) {
   const f = new FormData(form), e = Object.fromEntries([...f.entries()].filter(([, v]) => typeof v === 'string'));
+  delete e.prevenir;
   if (type === 'evenement') { e.statut = f.has('annule') ? 'annule' : 'confirme'; delete e.annule; }
   if (type === 'besoin') e.trouve = f.has('trouve');
   if (type === 'lieu') { const c = f.getAll('cat'); e.cat = [...(ancien?.cat || []).filter((k) => c.includes(k)), ...c.filter((k) => !ancien?.cat?.includes(k))]; }
@@ -205,19 +300,22 @@ function edition(type, id, copieDe) {
       if (type === 'lieu') fermerCarte = brancherLieu(form, etat, 'nom');
       brancherPhoto(form, etat);
       if (type === 'evenement') form.elements.debut.addEventListener('change', () => { const deb = form.elements.debut.value, fi = form.elements.fin; fi.min = deb; });
+      // Un changement de date, de lieu ou une annulation : on propose de prévenir les inscrits.
+      if (type === 'evenement' && ancien && form.elements.prevenir) ['debut', 'commune', 'lieu', 'annule'].forEach((k) => form.elements[k]?.addEventListener('change', () => { form.elements.prevenir.checked = true; }));
       if (nouveau) form.addEventListener('input', () => ecrireBrouillon(type, { ...lireFormulaire(type, form, etat, null), photo: '' }));
       const jeter = $('#jeter', el); if (jeter) jeter.onclick = () => { ecrireBrouillon(type, null); dispatchEvent(new HashChangeEvent('hashchange')); };
       form.addEventListener('submit', async (ev) => {
         ev.preventDefault(); retour.textContent = '';
         const manque = $$('[required]', form).find((x) => !x.value.trim()) || $$('input', form).find((x) => !x.checkValidity());
+        manque?.closest('details')?.setAttribute('open', '');
         if (manque) { retour.textContent = manque.value.trim() ? `Vérifie le champ « ${manque.closest('label').firstChild.textContent.trim()} ».` : `Il manque « ${manque.closest('label').firstChild.textContent.trim()} ».`; manque.focus(); return; }
         envoyer.disabled = true; envoyer.textContent = 'Publication…';
         try {
           const element = lireFormulaire(type, form, etat, ancien);
-          const r = await demander({ action: 'enregistrer', type, id: ancien?.id, element, photo: etat.image ? etat.image.split(',')[1] : undefined });
+          const r = await demander({ action: 'enregistrer', type, id: ancien?.id, element, prevenir: new FormData(form).has('prevenir'), photo: etat.image ? etat.image.split(',')[1] : undefined });
           if (nouveau) ecrireBrouillon(type, null);
           const fini = r.donnees[cle].find((x) => x.id === r.id);
-          publie(fini.titre || fini.nom, r.donnees.maj, type, type === 'evenement' || type === 'actu' ? fini : null);
+          publie(fini.titre || fini.nom, r.donnees.maj, type, type === 'evenement' || type === 'actu' ? fini : null, r.prevenus);
           aller('');
         } catch (err) { retour.textContent = err.message; envoyer.disabled = false; envoyer.textContent = 'Réessayer'; }
       });
@@ -261,9 +359,21 @@ const ECRANS = {
   },
   annonce() {
     const a = (frais || donnees()).annonce || {};
-    return simple('L’annonce du moment', html`<p class="chapeau">Un bandeau en haut de l’accueil, sur le site et dans l’appli. Laisse vide pour le retirer.</p>${zoneTexte('texte', 'Ton annonce', a.texte, 2)}${champ('lien', 'Lien (facultatif)', a.lien, { placeholder: 'https:// ou /ma-commune/' })}`,
+    return simple('Le bandeau de l’accueil', html`<p class="chapeau">Un bandeau en haut de l’accueil, sur le site et dans l’appli. Laisse vide pour le retirer.</p>${zoneTexte('texte', 'Ton annonce', a.texte, 2)}${champ('lien', 'Lien (facultatif)', a.lien, { placeholder: 'https:// ou /ma-commune/' })}`,
       (f) => [reglages({ annonce: f.get('texte').trim() ? Object.fromEntries(f) : null }), f.get('texte').trim() ? 'L’annonce' : 'L’annonce est retirée']);
   },
+  alerte: () => ({
+    ...simple('Envoyer une alerte', html`<p class="chapeau">Un message court sur tous les téléphones abonnés${boite && ` (${boite.abonnes})`}. À garder pour ce qui compte vraiment.</p>${zoneTexte('texte', 'Ton message', '', 3)}`, null), apres(el) {
+      const form = $('form', el), b = $('button:not([type])', form), retour = $('.retour', form); b.textContent = 'Envoyer';
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); retour.textContent = ''; const texte = form.elements.texte.value.trim();
+        if (!texte) { retour.textContent = 'Écris le message à envoyer.'; return; }
+        if (!(await confirmer('Envoyer maintenant ?', `« ${texte} »`, 'Envoyer'))) return;
+        b.disabled = true;
+        try { const r = await demander({ action: 'alerte', texte }); message(r.prevenus ? `Envoyé à ${pluriel(r.prevenus, 'téléphone', 'téléphones')}.` : 'Aucun téléphone abonné pour le moment.'); aller(''); } catch (err) { retour.textContent = err.message; b.disabled = false; }
+      });
+    },
+  }),
   chiffres() {
     const l = (frais || donnees()).chiffres;
     return simple('Les chiffres', html`<p class="chapeau">Ils s’affichent sur l’accueil du site et de l’appli.</p>${l.map((c) => html`<fieldset><legend>${c.texte.charAt(0).toUpperCase() + c.texte.slice(1)}</legend><div class="deux">${champ(`${c.id}-prefixe`, 'Mot avant', c.prefixe, { maxlength: 20, placeholder: 'plus de' })}${champ(`${c.id}-nombre`, 'Chiffre', c.nombre, { ...nombre0, required: '' })}</div>${champ(`${c.id}-texte`, 'Texte', c.texte, { maxlength: 90, required: '' })}</fieldset>`)}`,
@@ -273,6 +383,8 @@ const ECRANS = {
 
 export function equipe([ecran, id, copieDe]) {
   if (!session?.connecte) return ecranConnexion();
+  if (ecran === 'demandes') return demandes();
+  if (ecran === 'inscrits' && id) return inscrits(id);
   if (Object.hasOwn(NOMS, ecran || '') && id) return edition(ecran, id, copieDe);
   if (ecran === 'liste' && Object.hasOwn(NOMS, id || '')) return liste(id);
   if (Object.hasOwn(ECRANS, ecran || '')) return ECRANS[ecran]();

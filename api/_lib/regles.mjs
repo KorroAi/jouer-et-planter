@@ -187,3 +187,33 @@ export function lirePhoto(base64) {
   if (o.length > 12 && o.readUInt32BE(0) === 0x89504e47) return { octets: o, extension: 'png' };
   return refuser('Ce format de photo n’est pas accepté.');
 }
+
+/* ---------- Ce que les visiteurs envoient à l'équipe ---------- */
+export const JETON = /^[\w-]{16,64}$/;
+
+/** Un numéro de téléphone ou une adresse email. */
+function contact(v, obligatoire) {
+  v = texte(v, 'téléphone ou email', 120, obligatoire);
+  if (!v) return v;
+  if (/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/.test(v)) return v.toLowerCase();
+  if (/^\+?[\d .()-]{9,22}$/.test(v) && v.replace(/\D/g, '').length >= 9) return v;
+  return refuser('Écris un numéro de téléphone ou une adresse email valide.');
+}
+
+export function lireInscription(i) {
+  const aide = i.aide === true, trajet = choix(i.trajet || 'seul', 'trajet', ['seul', 'propose', 'cherche']);
+  const personnes = entier(i.personnes ?? 1, 'nombre de personnes', 30);
+  if (!personnes) refuser('Indique au moins une personne.');
+  return {
+    nom: texte(i.nom, 'prénom', 80, true), contact: contact(i.contact, aide || trajet !== 'seul'), personnes, aide, trajet,
+    places: trajet === 'propose' ? entier(i.places ?? 1, 'places dans la voiture', 60) : 0,
+    commune: trajet === 'seul' ? '' : texte(i.commune, 'commune de départ', 100, true), mot: texte(i.mot, 'mot', 500),
+  };
+}
+
+const PLUS = { benevole: ['envies', 'quand'], commune: ['role'], artiste: ['art', 'lien'], besoin: ['besoin'], message: [] };
+export function lireDemande(d) {
+  const type = choix(d.type, 'type', Object.keys(PLUS)), plus = {};
+  for (const k of PLUS[type]) plus[k] = k === 'lien' ? lien(d[k], 'lien') : texte(Array.isArray(d[k]) ? d[k].slice(0, 20).join(', ') : d[k], k, 500);
+  return { type, nom: texte(d.nom, 'nom', 80, true), contact: contact(d.contact, true), commune: texte(d.commune, 'commune', 100, type === 'commune'), mot: texte(d.mot, 'message', 2000, type === 'message'), ...plus };
+}
