@@ -3,6 +3,7 @@ import { $, aujourdhui, brut, dansCombien, dateSimple, enDate, enrichir, heure, 
 import { actu, charger, donnees, evenement, lieux } from './donnees.js';
 import { estNouveau, marquerVu, mesEvenements, moi, reponse as reponseGardee, vuChangement } from './moi.js';
 import { combien, direct } from './lien.js';
+import { lotDuMoment } from './jeux.js';
 import { AGENDA_ICS, EMAIL, HELLOASSO, SITE, WHATSAPP } from './config.js';
 
 export const TYPES = {
@@ -28,7 +29,7 @@ const agendaListe = (l) => html`<ul class="evts">${l.map(ligneEvenement)}</ul>`;
 /** Le prochain rendez vous, comme une affiche. */
 const affiche = (e) => html`<article class="affiche ${e.photo && 'affiche--photo'}"><div class="affiche__texte"><p class="affiche__quand">${dansCombien(e)}</p><h2><a href="#/evenement/${e.id}">${e.titre}</a></h2><p>${horaire(e)}<br>${lieuComplet(e)}</p>${viennent(e.id)}
   <div class="boutons">${boutonVenir(e)}<a class="btn btn--trait" href="#/evenement/${e.id}">Détails</a></div></div>${e.photo && html`<img src="${e.photo}" alt="">`}</article>`;
-const sachets = html`<div class="sachets" aria-hidden="true"><img src="/app/img/sachet-ferme.webp" width="601" height="760" alt=""><img src="/app/img/sachet-ouvert.webp" width="748" height="860" alt=""></div>`;
+export const sachets = html`<div class="sachets" aria-hidden="true"><img src="/app/img/sachet-ferme.webp" width="601" height="760" alt=""><img src="/app/img/sachet-ouvert.webp" width="748" height="860" alt=""></div>`;
 const boutonVenir = (e) => (reponse(e.id)
   ? html`<button type="button" class="btn btn--venu" data-action="venir" data-id="${e.id}">${icone('coche')} J’y vais${reponse(e.id).personnes > 1 && `, à ${reponse(e.id).personnes}`}</button>`
   : html`<button type="button" class="btn btn--foret" data-action="venir" data-id="${e.id}">J’y vais</button>`);
@@ -60,13 +61,14 @@ const geste = (titre, texte, lien, action) => html`<li>${lien ? html`<a href="${
 
 /* ---------- Accueil ---------- */
 function accueil() {
-  const d = donnees(), avenir = tri(d).avenir.filter((x) => x.statut !== 'annule'), [e] = avenir, c = collecteEnCours(d), ouverts = d.besoins.filter((b) => !b.trouve);
+  const d = donnees(), avenir = tri(d).avenir.filter((x) => x.statut !== 'annule'), [e] = avenir, c = collecteEnCours(d), s = lotDuMoment(), ouverts = d.besoins.filter((b) => !b.trouve);
   const annonce = d.annonce && html`<span>${d.annonce.texte}</span>`, slogan = 'Jouer pour s’unir, planter pour demain.';
   return {
     titre: 'Accueil', classe: 'accueil', corps: html`
 <header class="tete"><img src="/app/img/logo.png" width="355" height="238" alt="Jouer et Planter"><button type="button" class="rond" data-action="prevenir" aria-label="Être prévenu des nouveautés">${icone('cloche')}</button><a class="rond" href="#/moi" aria-label="Mes événements et mes réglages">${icone('profil')}</a></header>
 ${e ? html`<h1 class="cache">${slogan}</h1>${affiche(e)}` : html`<section class="ouverture"><div><h1>${slogan}</h1><p>La prochaine fête se prépare : banquet gratuit, spectacle vivant et graines données.</p><button type="button" class="btn btn--orange" data-action="prevenir">Me prévenir de la date</button></div>${sachets}</section>`}
 ${annonce && (d.annonce.lien ? html`<a class="bandeau" href="${d.annonce.lien}">${annonce}${icone('fleche')}</a>` : html`<p class="bandeau">${annonce}</p>`)}
+${s && html`<a class="a-gagner" href="#/jouer"><span>À gagner cette semaine</span><b>${s.lot.titre}</b><span>Je joue, c’est gratuit ${icone('fleche')}</span></a>`}
 <section class="bloc"><h2 class="cache">Agir</h2><ul class="gestes">
   ${avenir.length > 1 && geste('Toutes les dates', `${avenir.length} rendez vous à venir`, '#/agenda')}
   ${geste('Faire un don', 'Une fois ou chaque mois', '#/don')}${geste('Devenir bénévole', 'Même pour une heure', '#/aider/benevole')}

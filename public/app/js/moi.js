@@ -1,6 +1,6 @@
 // Ce que la personne garde sur son téléphone : ses événements et ses coordonnées, pour ne pas les réécrire.
 const CLE = 'jp:moi';
-const VIDE = () => ({ nom: '', contact: '', commune: '', jeton: '', evenements: {}, vus: null, alertes: false, alertesEquipe: false, alertesLe: '' });
+const VIDE = () => ({ nom: '', contact: '', commune: '', jeton: '', evenements: {}, vus: null, alertes: false, alertesEquipe: false, alertesLe: '', parrain: '' });
 
 function lire() {
   try {

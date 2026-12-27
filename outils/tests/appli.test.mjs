@@ -36,7 +36,7 @@ async function ouvrir({ donnees, sw = false, largeur = 390, serveur, memoire = t
   const aller = async (r) => { await p.goto(`${s.url}/app/#/${r}`); await p.waitForSelector('#bas a', { state: 'attached' }); await p.waitForTimeout(150); };
   return { s, c, p, erreurs, aller };
 }
-const ROUTES = ['', 'agenda', 'evenement/bientot', 'evenement/annule', 'evenement/passe', 'evenement/inconnu', 'actus', 'actu/21-evenements-d-arts', 'actu/inconnue', 'don', 'carte', 'aider', 'aider/benevole', 'aider/artiste', 'aider/commune', 'aider/message', 'aider/inconnu', 'moi', 'asso', 'equipe', 'constructor', '%E0%A4%A'];
+const ROUTES = ['', 'agenda', 'evenement/bientot', 'evenement/annule', 'evenement/passe', 'evenement/inconnu', 'actus', 'actu/21-evenements-d-arts', 'actu/inconnue', 'don', 'carte', 'jouer', 'jouer/village', 'jouer/avec/abc234', 'aider', 'aider/benevole', 'aider/artiste', 'aider/commune', 'aider/message', 'aider/inconnu', 'moi', 'asso', 'equipe', 'constructor', '%E0%A4%A'];
 
 for (const largeur of [320, 390, 768, 1280]) {
   test(`tous les écrans, ${largeur} px : aucune erreur, rien ne dépasse, règles de texte`, async () => {

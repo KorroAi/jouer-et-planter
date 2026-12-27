@@ -69,6 +69,7 @@ const TRACES = {
   coeur: '<path d="M12 20S4 15.2 4 9.5A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 8 2.2C20 15.2 12 20 12 20z"/>',
   carte: '<path d="M12 21s-6.5-5.6-6.5-10.8a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.2" r="2.3"/>',
   pousse: '<path d="M12 21v-9M12 13C12 8.5 9 6 4.5 6 4.5 10.5 7.5 13 12 13zM12 11c0-4 2.5-6.5 7.5-6.5C19.5 9 17 11 12 11z"/>',
+  cadeau: '<path d="M4.500 11h15v9.500h-15zM3 7.500h18V11H3zM12 7.500v13M12 7.500C8.800 7.500 7 6.400 7 4.900c0-2.600 4.200-2.400 5 2.600.8-5 5-5.200 5-2.600 0 1.500-1.800 2.600-5 2.600z"/>',
   retour: '<path d="M14.5 5.5 8 12l6.5 6.5"/>', fleche: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
   partage: '<path d="M12 15V4M8 7.5 12 3.5l4 4M6 11.5H5v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8h-1"/>',
   fermer: '<path d="m6 6 12 12M18 6 6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', coche: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
@@ -146,6 +147,20 @@ export async function partager({ titre, texte, url }) {
     apres: (d) => { $('[data-copie]', d).onclick = () => copier(tout); },
   });
 }
+
+/** Réduit la photo sur le téléphone avant l'envoi. Le lieu de prise de vue caché dans le fichier disparaît aussi. */
+export async function reduirePhoto(fichier, essais = [[1600, 0.82], [1280, 0.72], [960, 0.6]], poids = 2800000) {
+  const image = await createImageBitmap(fichier, { imageOrientation: 'from-image' }).catch(() => { throw new Error('Cette photo ne peut pas être lue. Essaie en JPG ou en PNG.'); });
+  for (const [cote, qualite] of essais) {
+    const k = Math.min(1, cote / Math.max(image.width, image.height)), c = document.createElement('canvas');
+    c.width = Math.round(image.width * k); c.height = Math.round(image.height * k);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(image, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/jpeg', qualite);
+    if (url.length < poids) return url;
+  }
+  throw new Error('La photo est trop lourde.');
+}
+
 
 const scripts = {};
 export const chargerScript = (src) => (scripts[src] ??= new Promise((ok, non) => {

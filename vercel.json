@@ -87,6 +87,10 @@
       "destination": "/api/public"
     },
     {
+      "source": "/api/jeux/",
+      "destination": "/api/jeux"
+    },
+    {
       "source": "/api/rappels/",
       "destination": "/api/rappels"
     }

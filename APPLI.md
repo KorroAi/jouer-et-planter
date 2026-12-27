@@ -54,10 +54,26 @@ Dans l'appli : *Mes événements*, puis *Espace équipe*.
 - **Le montant de la collecte se met à jour à la main**, d'après HelloAsso.
 - Chaque publication est un commit : `git revert` annule une erreur.
 
+## Faire jouer : les cinq jeux
+
+*Espace équipe*, puis *Les jeux*. Ils demandent la mémoire Upstash (étape 3). Tant que rien n'est ouvert, l'onglet *Jouer* annonce « bientôt ».
+
+1. **Le lot de la semaine** : écrire le lot (cinq semaines d'avance possibles). La semaine finit le dimanche à minuit, le tirage au sort se fait
+   seul le lundi matin, l'équipe voit le contact de la personne gagnante. « Tirer quelqu'un d'autre » si elle ne répond pas.
+2. **La chaîne de graines** : automatique. Chaque ami invité qui joue ajoute une chance, cinq au plus par semaine.
+3. **Village contre village** : écrire ce que gagne le premier village et la date de fin, puis ouvrir.
+4. **Le concours photo** : thème, lot, date de fin. Aucune photo ne s'affiche avant d'être validée dans *Les photos reçues*.
+5. **Les jardins semés** : objectif et récompense, puis ouvrir la carte.
+
+**La loi** : tout doit rester gratuit et sans lien avec un don. Dès qu'il faut payer ou donner pour avoir une chance, c'est une tombola, et il faut
+d'abord l'autorisation du maire de la commune du siège (https://www.service-public.gouv.fr/associations/vosdroits/F21565).
+**À relire avant d'ouvrir** : le règlement, dans `public/app/js/vues-jeux.js` (18 ans, France, cinq amis au plus, effacement).
+Un téléphone peut tricher avec de fausses adresses : vérifier la personne gagnante en la contactant avant d'annoncer le lot.
+
 ## Bon à savoir
 
 - **Données personnelles** : inscriptions et demandes sont dans la mémoire Upstash, jamais dans le dépôt public ni sur le site. Seule l'équipe
-  connectée les voit. Le public ne voit que le nombre de personnes. Effacement automatique : inscriptions deux mois après
+  connectée les voit. Le public ne voit que le nombre de personnes, et pour les jeux le prénom et la commune des gagnants. Effacement automatique : inscriptions deux mois après
   l'événement, demandes au bout d'un an.
 - Alertes : Android et ordinateur directement, iPhone (iOS 16.4 et plus) une fois l'appli installée sur l'écran d'accueil.
 
@@ -69,5 +85,6 @@ Dans l'appli : *Mes événements*, puis *Espace équipe*.
 - `api/admin.mjs` : la publication (vérifie, puis écrit un commit par l'API GitHub). Sur un aperçu Vercel, elle publie dans la branche de l'aperçu, jamais sur `main`.
 - `api/public.mjs` : inscriptions, demandes et abonnements. `api/rappels.mjs` : rappel de la veille (cron de `vercel.json`). Alertes : `api/_lib/alertes.mjs`,
   dont les clés se créent seules dans la mémoire.
+- `api/jeux.mjs` et `api/_lib/jeux.mjs` : les jeux et le tirage au sort. Écrans : `vues-jeux.js` et `equipe-jeux.js`.
 - Essayer sur son ordinateur : `node outils/serveur.mjs` puis http://localhost:8765/app/ (mot de passe : jouer et planter). Rien n'est écrit ni envoyé.
 - Tests : `node --test --test-concurrency=1 outils/tests/*.test.mjs` (Node 22, Playwright et Chromium).

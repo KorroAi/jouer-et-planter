@@ -48,7 +48,7 @@ function autorisation(endpoint, { jwk, publique }) {
 export async function prevenir(groupe, { titre, texte, lien }, garder = () => true) {
   const [brut] = await redis(['HGETALL', cle(groupe)]), k = await cles();
   const corps = JSON.stringify({ titre: titre.slice(0, 120), texte: texte.slice(0, 300), lien }), morts = [];
-  const file = enObjets(brut).filter(([, a]) => garder(a));
+  const file = enObjets(brut).filter(([id, a]) => garder(a, id));
   let atteints = 0;
   const suivant = async () => {
     for (let x = file.pop(); x; x = file.pop()) {

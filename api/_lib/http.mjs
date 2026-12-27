@@ -40,10 +40,10 @@ export async function repondre(res, traitement, traduire = () => null) {
       [code, sortie] = t || [502, { erreur: 'Ça n’a pas fonctionné. Réessaie dans un instant.' }];
     }
   }
-  const { cookie, ...reponse } = sortie;
+  const { cookie, cache = 'no-store', ...reponse } = sortie;
   if (cookie) res.setHeader('Set-Cookie', cookie);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', cache);
   res.statusCode = code;
   res.end(JSON.stringify(reponse));
 }

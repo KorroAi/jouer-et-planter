@@ -1,16 +1,17 @@
 // Espace équipe : tout ce qui est publié ici arrive sur le site et dans l'appli.
-import { $, $$, aujourdhui, brut, confirmer, copier, dateLongue, dateSimple, fenetre, heure, html, icone, lieuComplet, message, nombre, partager, passe, pluriel, simplifier } from './noyau.js';
+import { $, $$, aujourdhui, brut, confirmer, copier, dateLongue, dateSimple, fenetre, heure, html, icone, lieuComplet, message, nombre, partager, passe, pluriel, reduirePhoto, simplifier } from './noyau.js';
 import { donnees, installer, lireEnLigne } from './donnees.js';
 import { BESOINS, TYPES, adressePartage } from './vues.js';
 import { chargerLeaflet, fondDeCarte, pointCarte } from './carte.js';
 import { stand } from './actions.js';
 import { changer } from './moi.js';
+import { ecranJeux } from './equipe-jeux.js';
 import { abonnementActuel, abonner, etatAlertes, lireLien } from './lien.js';
 
 const API = '/api/admin/';
 let session = null, frais = null, dernier = null, boite = null;
 
-async function demander(corps) {
+export async function demander(corps) {
   let r, j;
   try {
     r = await fetch(API, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-JP-Appli': '1' }, body: JSON.stringify(corps) } : { cache: 'no-store' });
@@ -45,31 +46,18 @@ function bandeau() {
 function publie(texte, maj, type, element, prevenus = 0) { dernier = { texte, maj, type, element, prevenus, enLigne: false }; suivre(maj); }
 
 /* ---------- Petits outils de formulaire ---------- */
-const champ = (nom, libelle, valeur = '', attributs = {}) => html`<label>${libelle}<input name="${nom}" value="${valeur}" ${Object.entries(attributs).map(([k, v]) => html` ${k}="${v}"`)}></label>`;
-const zoneTexte = (nom, libelle, valeur = '', lignes = 5, aide = '') => html`<label>${libelle}<textarea name="${nom}" rows="${lignes}" placeholder="${aide}">${valeur}</textarea></label>`;
+export const champ = (nom, libelle, valeur = '', attributs = {}) => html`<label>${libelle}<input name="${nom}" value="${valeur}" ${Object.entries(attributs).map(([k, v]) => html` ${k}="${v}"`)}></label>`;
+export const zoneTexte = (nom, libelle, valeur = '', lignes = 5, aide = '') => html`<label>${libelle}<textarea name="${nom}" rows="${lignes}" placeholder="${aide}">${valeur}</textarea></label>`;
 const choix = (nom, libelle, options, valeur) => html`<label>${libelle}<select name="${nom}">${Object.entries(options).map(([k, t]) => html`<option value="${k}" ${k === valeur && html`selected`}>${t}</option>`)}</select></label>`;
 const champPhoto = (e) => html`<div class="champ-photo"><span>Photo</span><div class="champ-photo__vue">${e.photo && html`<img src="${e.photo}" alt="">`}</div><div class="boutons"><label class="btn btn--petit btn--clair">${icone('photo')} Choisir<input type="file" accept="image/*" class="cache" data-photo></label><button type="button" class="btn btn--petit btn--clair" data-photo-retirer ${!e.photo && html`hidden`}>Retirer</button></div></div>`;
 const champLieu = (e, libelle, nom) => html`<div class="champ-lieu"><label>${libelle}<input name="${nom}" required maxlength="100" autocomplete="off" value="${e[nom] || ''}" placeholder="Écris puis choisis dans la liste"></label><ul class="propositions" hidden></ul><div class="mini-carte" aria-label="Position sur la carte"></div><p class="note" data-position></p></div>`;
-
-/** Réduit la photo sur le téléphone avant l'envoi : 1600 pixels au plus. */
-async function reduire(fichier) {
-  const image = await createImageBitmap(fichier, { imageOrientation: 'from-image' }).catch(() => { throw new Error('Cette photo ne peut pas être lue. Essaie en JPG ou en PNG.'); });
-  for (const [cote, qualite] of [[1600, 0.82], [1280, 0.72], [960, 0.6]]) {
-    const k = Math.min(1, cote / Math.max(image.width, image.height)), c = document.createElement('canvas');
-    c.width = Math.round(image.width * k); c.height = Math.round(image.height * k);
-    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(image, 0, 0, c.width, c.height);
-    const url = c.toDataURL('image/jpeg', qualite);
-    if (url.length < 2800000) return url;
-  }
-  throw new Error('La photo est trop lourde.');
-}
 
 function brancherPhoto(form, etat) {
   const vue = $('.champ-photo__vue', form); if (!vue) return;
   const retirer = $('[data-photo-retirer]', form);
   $('[data-photo]', form).addEventListener('change', async (ev) => {
     const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
-    try { etat.image = await reduire(f); etat.photo = ''; vue.innerHTML = html`<img src="${etat.image}" alt="Aperçu de la photo">`; retirer.hidden = false; } catch (e) { message(e.message); }
+    try { etat.image = await reduirePhoto(f); etat.photo = ''; vue.innerHTML = html`<img src="${etat.image}" alt="Aperçu de la photo">`; retirer.hidden = false; } catch (e) { message(e.message); }
   });
   retirer.onclick = () => { etat.image = null; etat.photo = ''; vue.textContent = ''; retirer.hidden = true; };
 }
@@ -156,12 +144,12 @@ const totaux = (l = []) => ({ personnes: l.reduce((s, x) => s + x.personnes, 0),
 const estMail = (c) => c.includes('@');
 /** 06 12 34 56 78 devient 33612345678, le format attendu par WhatsApp. */
 const international = (c) => { const n = c.replace(/\D/g, ''); return c.trim().startsWith('+') ? n : n.startsWith('00') ? n.slice(2) : n.startsWith('0') ? `33${n.slice(1)}` : n; };
-const joindre = (c, sujet) => c && (estMail(c)
+export const joindre = (c, sujet) => c && (estMail(c)
   ? html`<a class="btn btn--petit btn--vert" href="mailto:${encodeURIComponent(c).replace('%40', '@')}?subject=${encodeURIComponent(sujet)}">${icone('email')} Répondre</a>`
   : html`<a class="btn btn--petit btn--vert" href="tel:${c.replace(/[^\d+]/g, '')}">${icone('telephone')} Appeler</a><a class="btn btn--petit btn--clair" href="https://wa.me/${international(c)}" ${brut('target="_blank" rel="noopener"')}>${icone('message')} WhatsApp</a><a class="btn btn--petit btn--clair" href="sms:${c.replace(/[^\d+]/g, '')}">SMS</a>`);
-const leJour = (iso) => dateSimple(new Date(iso).toLocaleDateString('sv'));
-const chargement = html`<p role="status">Chargement…</p>`;
-const inactif = html`<div class="attente-date"><div><h2>Les inscriptions ne sont pas encore activées</h2><p>En branchant la mémoire de l’appli dans Vercel, tu reçois ici les « J’y vais », les bénévoles et les messages, et tu peux envoyer des alertes. C’est gratuit et la marche à suivre est dans APPLI.md.</p></div></div>`;
+export const leJour = (iso) => dateSimple(new Date(iso).toLocaleDateString('sv'));
+export const chargement = html`<p role="status">Chargement…</p>`;
+export const inactif = html`<div class="attente-date"><div><h2>Il manque la mémoire de l’appli</h2><p>En branchant la mémoire de l’appli dans Vercel, tu reçois ici les « J’y vais », les bénévoles et les messages, tu envoies des alertes et tu ouvres les jeux. C’est gratuit et la marche à suivre est dans APPLI.md.</p></div></div>`;
 
 function tableau() {
   const d = frais || donnees(), avenir = d.evenements.filter((e) => !passe(e) && e.statut !== 'annule');
@@ -169,6 +157,7 @@ function tableau() {
     titre: `Bonjour ${session.nom}`, retour: '#/moi', corps: html`<div class="page etroit"><div id="suivi" class="suivi" role="status" hidden></div>
   <section id="boite">${boite ? resume(avenir) : chargement}</section>
   <section><h2>Publier</h2><ul class="tuiles">${tuile('evenement/nouveau', 'agenda', 'Un événement', 'Une date dans l’agenda')}${tuile('actu/nouveau', 'photo', 'Une nouvelle', 'Texte et photo')}${tuile('besoin/nouveau', 'gens', 'Un besoin', 'Matériel, coup de main')}${tuile('passage', 'note', 'Un passage d’artistes', 'Carte et compteurs')}</ul></section>
+  <section><h2>Faire jouer</h2><ul class="liens">${bouton('jeux', 'cadeau', 'Les jeux', 'Lot de la semaine, votes, photos, gagnants')}</ul></section>
   <section><h2>Modifier</h2><ul class="liens">${bouton('liste/evenement', 'agenda', 'Les événements', pluriel(d.evenements.length, 'événement', 'événements'))}${bouton('liste/actu', 'message', 'Les nouvelles', pluriel(d.actus.length, 'nouvelle', 'nouvelles'))}${bouton('liste/besoin', 'gens', 'Les besoins', pluriel(d.besoins.length, 'besoin', 'besoins'))}
   ${bouton('collecte', 'coeur', 'La collecte de dons', d.campagne ? d.campagne.titre : 'Fixer un objectif')}${bouton('annonce', 'cloche', 'Le bandeau de l’accueil', d.annonce ? d.annonce.texte : 'Vide pour le moment')}${bouton('chiffres', 'pousse', 'Les chiffres', d.chiffres.map((c) => c.nombre).join(', '))}${bouton('liste/lieu', 'carte', 'Les lieux de la carte', pluriel(d.lieux.length, 'lieu', 'lieux'))}</ul></section>
   <p class="boutons"><button type="button" class="btn btn--clair" id="sortir">Se déconnecter</button></p></div>`,
@@ -389,5 +378,5 @@ export function equipe([ecran, id, copieDe]) {
   if (Object.hasOwn(NOMS, ecran || '') && id) return edition(ecran, id, copieDe);
   if (ecran === 'liste' && Object.hasOwn(NOMS, id || '')) return liste(id);
   if (Object.hasOwn(ECRANS, ecran || '')) return ECRANS[ecran]();
-  return tableau();
+  return ecranJeux(ecran, id) || tableau();
 }

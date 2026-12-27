@@ -58,6 +58,7 @@ export function fausseMemoire() {
     GET: (k) => m.get(k) ?? null, SET: (k, v, ...o) => { if (o.includes('NX') && m.has(k)) return null; m.set(k, v); return 'OK'; }, DEL: (k) => Number(m.delete(k)),
     INCR: (k) => { const n = Number(m.get(k) || 0) + 1; m.set(k, String(n)); return n; }, EXPIRE: () => 1, EXPIREAT: () => 1,
     HSET: (k, c, v) => { h(k).set(c, v); return 1; }, HGET: (k, c) => m.get(k)?.get(c) ?? null, HGETALL: (k) => [...(m.get(k) || [])].flat(), HVALS: (k) => [...(m.get(k)?.values() || [])], HKEYS: (k) => [...(m.get(k)?.keys() || [])],
+    HSETNX: (k, c, v) => { if (h(k).has(c)) return 0; h(k).set(c, v); return 1; }, HMGET: (k, ...c) => c.map((x) => m.get(k)?.get(x) ?? null), HINCRBY: (k, c, n) => { const v = Number(h(k).get(c) || 0) + Number(n); h(k).set(c, String(v)); return v; },
     HLEN: (k) => m.get(k)?.size || 0, HEXISTS: (k, c) => Number(!!m.get(k)?.has(c)), HDEL: (k, ...c) => { const n = c.filter((x) => m.get(k)?.delete(x)).length; fini(k); return n; },
   };
   const etat = { m, panne: false, alertes: [] };
@@ -82,7 +83,7 @@ export async function demarrer({ port = 0, motDePasse = 'jouer et planter', donn
   const mem = fausseMemoire(); await new Promise((r) => mem.serveur.listen(0, '127.0.0.1', r));
   mem.url = `http://127.0.0.1:${mem.serveur.address().port}`;
   if (memoire) Object.assign(process.env, { KV_REST_API_URL: mem.url, KV_REST_API_TOKEN: 'memoire-de-test', JP_ALERTES_LOCAL: '1' }); else delete process.env.KV_REST_API_URL;
-  const api = {}; for (const n of ['admin', 'public', 'rappels']) api[n] = (await import(`../api/${n}.mjs`)).default;
+  const api = {}; for (const n of ['admin', 'public', 'jeux', 'rappels']) api[n] = (await import(`../api/${n}.mjs`)).default;
   const vercel = JSON.parse(await readFile(join(RACINE, 'vercel.json'), 'utf8'));
   const entetes = (vercel.headers || []).map((h) => [regleEntete(h.source), h.headers]);
   const serveur = createServer(async (req, res) => {

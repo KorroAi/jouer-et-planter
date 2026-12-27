@@ -1,6 +1,7 @@
 // Espace équipe de l'appli : connexion et publication.
 //   GET  /api/admin/          → { configure, manques, connecte, nom, donnees? }
 //   POST /api/admin/          → { action: connexion | deconnexion | enregistrer | supprimer | passage | reglages, … }
+//        les jeux : jeux-etat | jeux-lot | jeux-regler | jeux-photo | jeux-retirer | jeux-cacher
 //        et pour la mémoire privée : boite | demande | desinscrire | alerte | alerte-equipe
 // Réglages Vercel : JP_ADMIN_MOT_DE_PASSE et JP_GITHUB_TOKEN (voir APPLI.md).
 import { randomBytes } from 'node:crypto';
@@ -10,6 +11,7 @@ import { calendrier, pagePartage } from './_lib/rendu.mjs';
 import { Refus, lireCorps, repondre, verifierOrigine } from './_lib/http.mjs';
 import { cle, enObjets, expiration, memoireActive, redis } from './_lib/memoire.mjs';
 import { abonnementValide, idAbonnement, prevenir } from './_lib/alertes.mjs';
+import { equipeJeux } from './_lib/jeux.mjs';
 import { aParis, enClair, finie } from './_lib/contenu.mjs';
 import { freiner, recompter } from './public.mjs';
 import { creerCookie, effacerCookie, lireSession, manques, motDePasseCorrect } from './_lib/session.mjs';
@@ -198,6 +200,10 @@ async function traiter(req, securise) {
   if (['boite', 'demande', 'desinscrire', 'alerte', 'alerte-equipe'].includes(corps.action)) {
     if (!memoireActive()) { if (corps.action === 'boite') return { actif: false, demandes: [], inscrits: {}, abonnes: 0, alerteEquipe: false }; throw new Refus(503, 'Les inscriptions et les alertes ne sont pas encore activées.'); }
     return boite(corps);
+  }
+  if (typeof corps.action === 'string' && corps.action.startsWith('jeux-')) {
+    if (!memoireActive()) return { actif: false };
+    return equipeJeux(corps);
   }
   if (corps.action === 'passage') return modifier(session.nom, (d) => passage(d, corps));
   if (corps.action === 'reglages') {

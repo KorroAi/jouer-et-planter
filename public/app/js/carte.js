@@ -1,6 +1,6 @@
 // La carte (Leaflet) : la France dessinée, puis OpenStreetMap quand on s'approche. Une couleur par catégorie.
 import { CONTOUR, LIMITES } from './france.js';
-import { $, $$, chargerScript, html, message, pastille, simplifier } from './noyau.js';
+import { $, $$, chargerScript, html, message, pastille, pluriel, simplifier } from './noyau.js';
 
 export async function chargerLeaflet() {
   if (!$('#css-leaflet')) document.head.append(Object.assign(document.createElement('link'), { id: 'css-leaflet', rel: 'stylesheet', href: '/app/vendor/leaflet.css' }));
@@ -39,6 +39,17 @@ const distance = (a, b) => {
   const r = Math.PI / 180, x = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(x));
 };
+
+/** La carte des jardins semés : plus il y en a dans une commune, plus le point est grand. */
+export function carteJardins(zone, lieux) {
+  let carte = null, fini = false;
+  chargerLeaflet().then((L) => {
+    if (fini) return; carte = fondDeCarte(L, zone, { zoomSnap: 0.25 });
+    if (lieux.length > 2) carte.fitBounds(lieux.map((x) => [x.lat, x.lng]), { padding: [40, 40], maxZoom: 9, animate: false }); else carte.fitBounds([[42.3, -4.8], [51.1, 8.2]], { animate: false });
+    for (const x of lieux) L.circleMarker([x.lat, x.lng], { radius: Math.min(26, 7 + Math.sqrt(x.n) * 2.5), color: '#fff', weight: 2, fillColor: '#fd9a08', fillOpacity: 0.95 }).addTo(carte).bindPopup(String(html`<b>${x.nom}</b><br>${pluriel(x.n, 'jardin', 'jardins')}`));
+  }).catch(() => { zone.innerHTML = html`<p class="plan__panne">La carte a besoin d’une connexion.</p>`; });
+  return () => { fini = true; carte?.remove(); };
+}
 
 /** Ouvre la carte dans l'écran `el`. Rend une fonction de fermeture. */
 export function ouvrirCarte(el, d) {

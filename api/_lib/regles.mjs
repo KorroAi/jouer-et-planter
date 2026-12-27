@@ -10,7 +10,7 @@ export const IDENTIFIANT = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
 function refuser(message) { throw new ErreurSaisie(message); }
 
-function texte(v, nom, max, obligatoire = false) {
+export function texte(v, nom, max, obligatoire = false) {
   if (v === undefined || v === null) v = '';
   if (typeof v !== 'string') refuser(`Le champ « ${nom} » est invalide.`);
   // On retire les caractères de contrôle, sauf le retour à la ligne.
@@ -25,7 +25,7 @@ function choix(v, nom, liste) {
   return v;
 }
 
-function entier(v, nom, max) {
+export function entier(v, nom, max) {
   const n = Number(v);
   if (v === '' || v === null || v === undefined || !Number.isInteger(n) || n < 0 || n > max) {
     refuser(`Le champ « ${nom} » doit être un nombre entier positif.`);
@@ -39,7 +39,7 @@ function jourValide(v) {
   return a >= 2000 && a <= 2100 && d.getUTCMonth() === m - 1 && d.getUTCDate() === j;
 }
 
-function date(v, nom, obligatoire = false) {
+export function date(v, nom, obligatoire = false) {
   v = texte(v, nom, 10, obligatoire);
   if (v && (!DATE.test(v) || !jourValide(v))) refuser(`La date « ${nom} » est invalide.`);
   return v;
@@ -192,7 +192,7 @@ export function lirePhoto(base64) {
 export const JETON = /^[\w-]{16,64}$/;
 
 /** Un numéro de téléphone ou une adresse email. */
-function contact(v, obligatoire) {
+export function contact(v, obligatoire) {
   v = texte(v, 'téléphone ou email', 120, obligatoire);
   if (!v) return v;
   if (/^[^\s@<>"',;?&]+@[^\s@<>"',;?&]+\.[^\s@<>"',;?&]{2,}$/.test(v)) return v.toLowerCase();

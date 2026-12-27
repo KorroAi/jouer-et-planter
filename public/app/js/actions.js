@@ -4,6 +4,8 @@ import { donnees, evenement, actu } from './donnees.js';
 import { changer, garderReponse, moi, monJeton, oublier, reponse, toutEffacer } from './moi.js';
 import { activerAlertes, arreterAlertes, assurerLien, direct, envoyer, etatAlertes, iOS, installee, suivreMesEvenements } from './lien.js';
 import { AGENDA_ICS, BREVO, EMAIL, HELLOASSO, SITE, WHATSAPP } from './config.js';
+import { envoyerJeu, jeux } from './jeux.js';
+import { relierAlertes } from './vues-jeux.js';
 import { adressePartage, canaux, coordonnees, formulaire } from './vues.js';
 
 /** Secours tant que la réception directe n'est pas activée : un email prêt à partir. */
@@ -133,7 +135,7 @@ export const ACTIONS = {
       if (e === 'installer') fenetre('Installer l’appli', html`<p>Sur iPhone, les alertes marchent une fois l’appli installée.</p>${etapes()}`);
       else if (e === 'bloquee') message('Autorise les notifications de ce site dans les réglages de ton téléphone.');
       else if (e === 'active') { await arreterAlertes(); message('Alertes arrêtées.'); }
-      else if (await activerAlertes()) { if (!b.closest('[data-alertes]')) fermerFenetres(); message('C’est bon, tu seras prévenu.'); } else message('Sans ton accord, ce téléphone ne peut pas recevoir d’alertes.');
+      else if (await activerAlertes()) { await relierAlertes(); if (!b.closest('[data-alertes]')) fermerFenetres(); message('C’est bon, tu seras prévenu.'); } else message('Sans ton accord, ce téléphone ne peut pas recevoir d’alertes.');
     } catch (err) { message(err.constructor === Error ? err.message : 'Les alertes n’ont pas pu s’activer sur ce téléphone.'); }
     b.disabled = false; montrerAlertes();
   },
@@ -155,7 +157,8 @@ export const ACTIONS = {
   'repondre-besoin'({ id }) { const b = donnees().besoins.find((x) => x.id === id); proposer(b.titre, 'Je peux aider'); },
   'proposer-aide': () => proposer('', 'Prêter ou donner'),
   async effacer() {
-    if (!(await confirmer('Effacer mes informations ?', 'Ton nom, tes coordonnées et ta liste d’événements seront effacés de ce téléphone. Pour annuler une inscription, touche plutôt « Je ne viens plus » sur l’événement.', 'Effacer'))) return;
+    if (!(await confirmer('Effacer mes informations ?', 'Ton nom, tes coordonnées et ta liste d’événements seront effacés de ce téléphone, et tu ne participeras plus aux jeux en cours. Pour annuler une inscription, touche plutôt « Je ne viens plus » sur l’événement.', 'Effacer'))) return;
+    if (jeux().actif && moi().jeton) { try { await envoyerJeu('partir'); } catch (e) { message(e.message); return; } }
     toutEffacer(); await suivreMesEvenements(); message('C’est effacé.');
   },
   async installer() { if (invite) { const i = invite; invite = null; i.prompt(); return; } fenetre('Installer l’appli', etapes()); },

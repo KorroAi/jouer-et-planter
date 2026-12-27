@@ -18,11 +18,15 @@ export async function lireLien() {
 }
 /** À appeler avant un envoi : au démarrage sans réseau, on ne sait pas encore si l'équipe reçoit en direct. */
 export async function assurerLien() { if (!connu) await lireLien(); return connu; }
-export async function envoyer(corps) {
+export async function poster(url, corps) {
   let r, j;
-  try { r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-JP-Appli': '1' }, body: JSON.stringify(corps) }); } catch { throw new Error('Pas de connexion. Réessaie quand tu as du réseau.'); }
+  try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-JP-Appli': '1' }, body: JSON.stringify(corps) }); } catch { throw new Error('Pas de connexion. Réessaie quand tu as du réseau.'); }
   try { j = await r.json(); } catch { throw new Error('L’envoi n’a pas marché. Réessaie dans un instant.'); }
   if (!r.ok) throw new Error(j.erreur || 'L’envoi n’a pas marché. Réessaie dans un instant.');
+  return j;
+}
+export async function envoyer(corps) {
+  const j = await poster(API, corps);
   if (corps.evenement && j.total !== undefined) etat.comptes = { ...etat.comptes, [corps.evenement]: j.total };
   return j;
 }
