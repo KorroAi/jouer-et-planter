@@ -186,21 +186,3 @@ main .entry-content { padding-bottom: 0 !important; margin-bottom: 0 !important;
 @media (max-width: 900px) { .jp2-grille--2 { grid-template-columns: 1fr; } }
 .jp2-pile { display: grid; gap: 20px; align-content: start; }
 .jp2-badge { display: inline-block; background: #ff1fa8; color: #fff; border-radius: 999px; padding: .05em .7em; font-size: .85rem; font-weight: 600; white-space: nowrap; }
-
-/* Contenu publié depuis l'appli : annonce, rendez vous, nouvelles, collecte, encart */
-.jp2-annonce { display: block; width: fit-content; max-width: calc(100% - 32px) !important; margin: 18px auto !important; border-radius: 26px; background: #fd9a08; color: #1d2410 !important; text-align: center; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 1.15rem; line-height: 1.3; padding: 12px 24px; text-decoration: none; }
-a.jp2-annonce:hover { text-decoration: underline; }
-.jp-visuel--haut + .jp2-annonce, .jp-visuel + .jp2-annonce { position: relative; z-index: 2; }
-.jp2-evenement { background: #fff; border: 2px solid #e3dfd0; }
-.jp2-evenement img { display: block; width: 100%; height: 180px; object-fit: cover; border-radius: 14px; margin-bottom: 12px; }
-.jp2-nouvelles { margin-bottom: 28px; }
-.jp2-collecte { background: #f6f4ec; border-radius: 22px; padding: 22px 24px; margin: 0 0 20px; color: #1d2410; }
-.jp2-collecte h3 { margin: 0 0 .3em; font-size: 1.4rem; color: #1c3b10; }
-.jp2-collecte p { margin: 0; }
-.jp2-collecte__piste { height: 18px; border-radius: 99px; background: #fff; margin: 14px 0 10px; overflow: hidden; box-shadow: inset 0 0 0 2px #e3dfd0; }
-.jp2-collecte__piste div { height: 100%; border-radius: 99px; background: #2f6b17; }
-.jp2-collecte__somme { font-family: Fredoka, sans-serif; font-weight: 600; }
-.jp2-encart-appli { display: grid; grid-template-columns: 150px 1fr; gap: clamp(20px, 4vw, 48px); align-items: center; }
-.jp2-encart-appli img { width: 100%; height: auto; display: block; border-radius: 22%; }
-.jp2-encart-appli .jp2-boutons { justify-content: flex-start; }
-@media (max-width: 600px) { .jp2-encart-appli { grid-template-columns: 1fr; justify-items: center; text-align: center; } .jp2-encart-appli img { width: 120px; } .jp2-encart-appli .jp2-boutons { justify-content: center; } }

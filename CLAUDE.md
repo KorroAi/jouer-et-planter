@@ -51,19 +51,7 @@ Newsletter : **Brevo** (remplace Jetpack). Domaine : transfert de WordPress.com 
   chaque push sur main part en production). Aperçu sans push : `vercel deploy`. Collaborateur : compte GitHub `Joueretplanter`
   (droit d'écriture). Dépôt public : n'y mettre aucun secret ni numéro de téléphone.
 
-## Appli (26/12/2026) : `public/app/`, voir `APPLI.md`
-- PWA sans compilation sur /app/, espace équipe qui publie sur le site et dans l'appli (`api/admin.mjs`, un commit par publication).
-- **Chiffres, carte, agenda et nouvelles : `public/donnees/app.json`**, seule source. `pages.py` y lit chiffres et carte ;
-  les copies dans `site.json` ne servent plus. L'équipe écrit ce fichier en ligne : `git pull` avant de travailler.
-- Après tout changement dans `public/app/` : `python3 outils/appli.py`. Tests : `node --test --test-concurrency=1 outils/tests/*.test.mjs`.
-- Inscriptions, demandes et alertes : `api/public.mjs`, `api/rappels.mjs`, mémoire Upstash (jamais dans le dépôt, qui est public).
-- Jeux (27/12/2026, demande de l'utilisateur) : onglet *Jouer* de l'appli seulement, rien sur le site (la règle « plus de challenge » y reste). Toujours gratuits, jamais liés à un don (sinon tombola : autorisation du maire). Aucune donnée dans le dépôt : tout est dans Upstash.
-- L'appli doit rester simple : cinq onglets, un but par écran, formulaires courts (demande de l'utilisateur, 26/12/2026).
-- Style de l'appli : aplats orange, bleu et forêt bord à bord, grande typographie Fredoka, listes à filets, vraies photos. Pas de dessins, de personnages, de fleurs ni de cartes pastel. Sachets détourés : `public/app/img/sachet-*.webp`. Fond de carte : `outils/contour_france.py`.
-- `brevo.py` met aussi à jour `public/app/js/config.js`. Mot de passe et jeton : uniquement dans Vercel.
-
 ## Aperçu local
-Avec l'appli et l'espace équipe : `node outils/serveur.mjs`. Site seul :
 `python -m http.server 8765 --directory public` puis http://localhost:8765.
 
 ## Règles de l'association
