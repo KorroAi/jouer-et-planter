@@ -1,5 +1,5 @@
 // Mode hors connexion. La liste et la version sont remplies par outils/appli.py : ne pas les modifier à la main.
-const VERSION = 'd0df920991';
+const VERSION = '93ced0fefd';
 const FICHIERS = ["/app/app.css", "/app/img/icone-192.png", "/app/img/icone-512.png", "/app/img/icone-apple-180.png", "/app/img/icone-masque-512.png", "/app/img/icone.svg", "/app/img/logo.png", "/app/img/sachet-ferme.webp", "/app/img/sachet-ouvert.webp", "/app/", "/app/js/actions.js", "/app/js/app.js", "/app/js/carte.js", "/app/js/config.js", "/app/js/donnees.js", "/app/js/equipe.js", "/app/js/france.js", "/app/js/lien.js", "/app/js/moi.js", "/app/js/noyau.js", "/app/js/secours.js", "/app/js/vues.js", "/app/manifest.webmanifest", "/app/vendor/leaflet.css", "/app/vendor/leaflet.js", "/app/vendor/qrcode.js", "/assets/fonts/X7n64b87HvSqjb_WIi2yDCRwoQ_k7367_DWu89U.woff2", "/wp-content/themes/twentytwentyfive/assets/fonts/manrope/Manrope-VariableFont_wght.woff2"];
 
 const COQUILLE = `jp-coquille-${VERSION}`, CONTENU = 'jp-contenu', DONNEES = '/donnees/app.json';
